@@ -1,0 +1,4 @@
+games/*/master/
+games/*/build/
+games/*/www/
+__pycache__/

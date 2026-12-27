@@ -1,1 +1,52 @@
-# rpg_engine
+# Nodnarb
+
+Nodnarb is a small 2D engine for top-down RPGs that run in a browser, as an installable web app, with or without a connection. It is drawn from the engine that grew inside four games: *Kewün Newen*, *Kuyfi Mapu*, *Ñampulkafe* and *Petu Mongeleiñ*. Its purpose is to be the one shared base for future games, so that a fix or a feature is written once.
+
+**Version 0.1.0 (26 December 2026).** This is the first extraction: the core every game needs, proven by a small demo game and an automated playthrough. It does not yet do everything the four games do; `docs/PORTING.md` lists what is in, what is not, and the order of work.
+
+## The one rule
+
+Nothing in `engine/` names a place, a person, a word or an enemy of any game. A game is a *pack*: a folder of data and scripts that registers its maps, people, words, foes, songs and pictures with the engine. The four games had no such line (in Kuyfi Mapu and Ñampulkafe, about 1,900 lines of Kewün Newen's `scripts.js` are still inside the build), and that is what made every fix a four-times job.
+
+## Try it
+
+```
+python3 tools/build.py games/demo --out www     # builds the demo into www/
+python3 tools/build.py games/demo --master      # testing copy: jump to any map
+python3 tools/test.py                           # plays the demo start to finish in headless Chrome (34 checks)
+```
+
+Open `www/index.html` in a browser. Arrows or WASD walk; Z, Space or Enter is A (talk, confirm); X or Escape is B (back); M opens the menu; N mutes. On a phone there are no on-screen buttons: tap to talk, hold and drag to walk, two-finger tap to go back, long-press for the menu.
+
+To put the demo online, turn on GitHub Pages for this repository (Settings → Pages → Deploy from a branch → `main`, `/ (root)`); the demo is then at `https://brogers36.github.io/rpg_engine/www/`.
+
+## Layout
+
+```
+engine/            the engine (edit these to change every game)
+  shell.html       page shell: styles, title screen, dialogue and menu boxes
+  core.js          screen and scaling, saved state, languages, the registry packs fill in, hooks
+  audio.js         chiptune sequencer and sound effects (all synthesized; no audio files)
+  ui.js            dialogue (say), menus (choose), quizzes, banner
+  input.js         keyboard and touch
+  art.js           pictures from a pack; the built-in pixel figure for people without art
+  tiles.js         tile kinds and the default tile set
+  map.js           maps, movement, people on paths, blocks, chests, doors, camera, HUD
+  battle.js        the battle stage and turn loop; what a turn is comes from a rule set
+  rules_verbs.js   rule set "verbs": a command is a verb root plus an ending that agrees in number
+  pause.js         pause menu and settings
+  strings.js       the engine's own texts (es, en, pt)
+  main.js          title screen and the 60-steps-a-second loop
+  master.js        testing tools, only in a master copy
+  sw.js            service worker: offline play and background updates
+tools/build.py     builds a game folder into a player version, a one-page copy, or a master copy
+tools/test.py      automated playthrough of the demo
+games/demo/        the demo pack: game.json, game.js, maps.js, songs.js, art/
+docs/ENGINE.md     how to write a game pack (the engine's API)
+docs/PORTING.md    what was measured in the four games, what is and is not ported, and the plan
+www/               the built demo
+```
+
+## Rights
+
+© 2026 Brandon M. A. Rogers. All rights reserved. The demo's Mapudungun lines and its six songs are copied from the games and are not new text.

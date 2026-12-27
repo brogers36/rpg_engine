@@ -1,0 +1,71 @@
+# From four games to one engine
+
+## What was measured (26 December 2026)
+
+Counts are from each repository's `src/` at its current `main`, with lines of embedded art left out (script: line-level comparison of every `.js` and `.html` file; "distinct lines" are code lines longer than 25 characters).
+
+| Game | Source files | Code lines |
+|---|---|---|
+| Kewün Newen | 85 | 14,323 |
+| Kuyfi Mapu | 169 | 23,081 |
+| Ñampulkafe | 215 | 27,539 |
+| Petu Mongeleiñ | 67 | 9,699 |
+
+- The same 22 file names are in all four (`core1`, `audio`, `ui`, `state`, `maps`, `mapstate`, `maplogic`, `render`, `battle`, `pause`, `scripts`, `boot`, and others).
+- 95% of Kuyfi Mapu's distinct lines are also in Ñampulkafe; 115 of their 152 same-named files are identical.
+- 68% of Kewün Newen's distinct lines are also in Kuyfi Mapu, 67% in Ñampulkafe.
+- Petu Mongeleiñ has drifted: 20% of its distinct lines are in each trilogy game.
+- 1,669 distinct lines are in all four games; 8,224 are in all three trilogy games.
+- The sequels carry the first game's content: `scripts.js` has 1,915 code lines and `maps.js` 671 in both Kuyfi Mapu and Ñampulkafe, almost all of it Kewün Newen's.
+- Ñampulkafe's build joins 213 files in a fixed order. Many later files change earlier ones by wrapping their functions (for example `kuytouch.js` wraps `buildLayers` and `gpix`), so the order is load-bearing and nothing can be taken out alone.
+
+## What Nodnarb 0.1.0 has
+
+Engine: 969 lines of JavaScript in 15 files, plus the page shell. Taken from the games with the game content removed:
+
+| Part | From | State |
+|---|---|---|
+| Screen scaling (whole-number blow-up, 256 to 400 wide view) | `core1.js` | ported, without the 2x overworld mode |
+| Music sequencer, instruments, sound effects | `audio.js` | ported as is (songs are now data in the pack) |
+| Dialogue, menus, fading glosses, «?», accidental-tap guard | `ui.js` | ported |
+| Keyboard and the no-buttons touch scheme | `maplogic.js`, README | rewritten to the same scheme |
+| Save slots, flags, languages (es/en/pt by position) | `core1.js`, `state.js` | ported; one slot is used by the title screen so far |
+| Maps as letter grids, edges, doors, stairs, signs, chests, keys | `mapstate.js`, `maplogic.js` | ported |
+| Push and pull blocks, plates, gates | `maplogic.js` | ported |
+| People on set paths and wandering; visible foes; random fights | `maplogic.js` | ported, simpler |
+| Battle stage, turn loop, rewards, levels, defeat | `battle.js` | rewritten as stage plus rule sets |
+| Root + ending commands with number agreement | `battle.js` | ported as rule set "verbs" (basic) |
+| Pause menu, settings | `pause.js` | basic |
+| Master copy | `master.js` | ported |
+| Art in content-named files, offline service worker | `build.py`, `www/sw.js` | ported; updates apply on next launch |
+
+New in the engine (not in the games): the pack registry, hooks in place of function wrapping, battle rule sets, a fixed 60-steps-a-second clock (the games step once per screen refresh, so they run faster on 120 Hz screens), a build that checks the code parses and every named picture exists, and an automated playthrough.
+
+## What it does not have yet
+
+Each of these exists in one or more of the games and has to be lifted, generalized and tested before that game can run on Nodnarb:
+
+1. Painted ground and landscape (the games' `paintbg`, `retro`, `polish`, soft ground edges, 2x art, HD overworld). The demo uses simple built-in tiles.
+2. Animated battle sprites, battle backdrops as pictures, attack and defeat sequences, boss stages, the review question that finishes a boss.
+3. Party battles (Kuyfi Mapu, Petu Mongeleiñ), companions on the map, summons.
+4. Cutscenes and films, the opening, end credits.
+5. Day and night, weather, ambience sounds.
+6. Shops, the grammar book, word breakdown (÷), atlas, quest log, warp points, arena.
+7. The update banner inside a running game, three save slots on the title screen, online sync.
+8. Android APK and desktop (Steam) wrappers, GoatCounter, the website and manual tooling, the review-spreadsheet tools.
+9. Minigames and special scenes (palin, the tower climb, the time stream, the metro).
+
+Items 9 and most of 4 are game content and should stay in their packs; the engine only needs to give them a scene to run in (`NB.scene`).
+
+## Order of work
+
+1. **Now (done):** core engine, demo, tests.
+2. **Graphics layer:** lift the landscape painter and the picture pipeline (2x art, walking sheets with the games' frame data) so a Nodnarb map looks like a Ñampulkafe map. This is the largest single piece.
+3. **Battle layer:** sprites, backdrops, sequences; the trilogy's full verb rules; a party rule set.
+4. **Systems:** shops, book, breakdown, quests, warps, slots, update banner, APK and desktop wrappers.
+5. **Move Ñampulkafe onto Nodnarb**, chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.
+6. **Kuyfi Mapu**, which shares 95% of its code with Ñampulkafe.
+7. **Kewün Newen** only after its release, since it is in beta testing and a port risks regressions that testers would hit.
+8. **Petu Mongeleiñ** last; with its own rule set it may share only the lower layers.
+
+Until a game is moved, a fix still has to be made in that game's own repository. The engine pays off from the first *new* game, which can start on it today, and for each existing game from the day it is moved.

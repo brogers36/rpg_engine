@@ -1,0 +1,12 @@
+{
+  "id": "demo",
+  "title": "Nodnarb · demo",
+  "short": "Nodnarb",
+  "lang": "es",
+  "files": [
+    "game.js",
+    "songs.js",
+    "maps.js"
+  ],
+  "search": "A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch."
+}

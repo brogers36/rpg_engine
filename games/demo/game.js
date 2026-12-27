@@ -1,0 +1,37 @@
+/* ============================================================
+   Nodnarb demo · the game pack
+   A very small game that uses every part of the engine once: a lof with people on set paths and a dog drawn from
+   a picture sheet, two rukas, a road with random and visible fights, and a cave with a block puzzle, a key, a
+   locked door and a boss. Its Mapudungun is copied from lines already in the games (nothing new was written).
+   ============================================================ */
+NB.game({
+  id:'demo',title:'Nodnarb · demo',langs:['es','en'],
+  subtitle:{es:'Un juego mínimo hecho con el motor',en:'A minimal game built on the engine'},
+  note:{es:'Flechas o WASD: caminar · Z/Enter: hablar · X: volver · M: menú. En el teléfono: toca para hablar, mantén y arrastra para caminar, dos dedos para volver.',
+        en:'Arrows or WASD: walk · Z/Enter: talk · X: back · M: menu. On a phone: tap to talk, hold and drag to walk, two fingers to go back.'},
+  currency:{m:'ngülliw'},
+  heroes:{millaray:{name:'Millaray',look:{skin:'#c98a5a',hair:'#1c1410',top:'#7a2a4a',bottom:'#1a1a22',trim:'#e8d49a',band:'#e83848',long:1,dress:1}},
+          llanka:{name:'Llanka',look:{skin:'#c98a5a',hair:'#1c1410',top:'#3a5a9a',bottom:'#3a2a1c',trim:'#e8d49a',band:'#e2c27a'}}},
+  start:{map:'lof',x:10,y:6},
+  titleSong:'intro',battleSong:'battle',bossSong:'boss',
+  rules:'verbs',
+  /* how this game's language joins a root and an ending, and what each ending means (rules "verbs") */
+  verbs:{endings:[{m:'-nge',n:1,es:'le hablas a uno',en:'you speak to one'},{m:'-mu',n:2,es:'les hablas a dos',en:'you speak to two'},{m:'-mün',n:3,es:'les hablas a tres o más',en:'you speak to three or more'}],
+         form:(root,e)=>root.m.replace(/-$/,'')+e.m.replace(/^-/,'')},
+  newState:()=>({roots:['amutu'],items:{maki:2}})
+});
+NB.addRoots({
+  amutu:{m:'amutu-',es:'irse (de aquí)',en:'go away (from here)',pow:1},
+  umawtu:{m:'umawtu-',es:'dormir',en:'sleep',pow:0,fx:'sleep',turns:2},
+  'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',pow:.5,fx:'weak',turns:3}
+});
+NB.addItems({
+  maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8},
+  kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16}
+});
+NB.addFoes({
+  wekufu:{m:'wekufü',hp:12,atk:4,def:0,xp:6,gold:3,color:'#5a3a7a',size:26},
+  futra:{m:'fütra wekufü',hp:40,atk:6,def:1,xp:40,gold:30,color:'#7a2a3a',size:46,eye:'#ffe48a'}
+});
+/* a picture from art/: a walking sheet (4 rows: down, left, right, up; 4 steps each) */
+NB.art.sheet('trewa',{src:'art/trewa.png',fw:16,fh:16,frames:4});
