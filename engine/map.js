@@ -106,7 +106,7 @@ function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y
   else if(c.item){giveItem(c.item,c.n||1);const it=NB.items[c.item]||{};lines=[L('',it.m||c.item,...NB.cfg.langs.map(l=>(NB.strings.gotItem[l]||'')+' '+(it[l]||'')))]}
   else lines=[TL('chestEmpty')];
   persist();say((c.say||[]).concat(lines),c.then)}
-function savePoint(){S.hp=NB.stat.maxHP();S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
+function savePoint(){S.hp=NB.stat.maxHP();for(const q of S.party||[])q.hp=(NB.members[q.id]||{}).max||q.hp;S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
 function engage(e){startBattle(e.party,{ent:e,boss:!!e.boss})}
 
 function stepEnts(){

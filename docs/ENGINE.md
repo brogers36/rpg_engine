@@ -137,20 +137,92 @@ NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,rows:['down','lef
 
 Use `sheet:'trewa'` on a hero, a person or a foe. Any entity can also have its own `draw(c,px,py,e)`.
 
-## 5. Words, items, foes, songs
+## 5. Items, foes, songs
 
 ```js
-NB.addRoots({ amutu:{m:'amutu-',es:'irse',en:'go away',pow:1}, umawtu:{m:'umawtu-',es:'dormir',en:'sleep',pow:0,fx:'sleep',turns:2} });
-NB.addItems({ maki:{m:'maki',es:'+8 de vida',en:'+8 health',heal:8} });      // or use(){...}
-NB.addFoes({ wekufu:{m:'wekufü',hp:12,atk:4,def:0,xp:6,gold:3,color:'#5a3a7a',size:26,fly:0} });
+NB.addItems({ maki:{m:'maki',es:'+8 de vida',en:'+8 health',heal:8,p:5} });      // or use(){...}; p is the shop price
+NB.addFoes({ kolokolo:{m:'kolokolo',pic:'kolokolo',hp:12,atk:3,def:0,xp:6,gold:3,size:42} });
 NB.addSongs({ lof:{bpm:96,loop:1,ch:[{w:'square',v:.12,t:'C4 - E4 . | G4 - - -'},{d:1,v:.5,t:'k . h . s . h .'}]} });
 ```
 
 Song format is the games' own (`engine/audio.js` explains it), so their songs copy over as they are.
 
-## 6. Battle rules
+## 6. Battles
 
-The engine provides the stage; a rule set says what a turn is.
+The engine provides the stage; a rule set says what a turn is. The engine ships one, `verbs`, which is the trilogy's system as data.
+
+### The "verbs" rules
+
+A command is a root, said to one foe or to all of them together, with an ending that agrees with how many are spoken to. The player chooses the root, then who, then the ending; a wrong ending makes the word fall apart in the air and loses the turn.
+
+```js
+// in NB.game({...}): how this game's language builds a command
+verbs:{ endings:[{m:'-nge',n:1,es:'a uno',en:'to one'},{m:'-mu',n:2,...},{m:'-mün',n:3,...}],     // n:3 is "three or more"
+        form:(root,ending,neg)=>root.m.replace(/-$/,'')+(neg?'kil':'')+ending.m.replace(/^-/,''),
+        neg:{m:'-kil-'}, all:{m:'Kom',es:'todos juntos',en:'all together'}, again:{m:'Ka rupa',es:'otra vez',en:'once more'},
+        variety:2, spMax:3 }
+
+NB.addRoots({
+  amutu:{m:'amutu-',es:'irse',en:'go away',pow:1,                                  // pow: a blow (marked ★ in the menu)
+         g:{es:['¡Vete!','¡Váyanse (ustedes dos)!','¡Váyanse (todos)!'],en:[...]}},   // what the command says, by ending
+  'küpa':{m:'küpa-',es:'venir',en:'come',fx:'near',                                // fx: what it does to the foe
+          ng:{es:['¡No vengas!',...],en:[...]}, neg:{fx:'hold',es:'...',en:'...'}},   // neg: the negative is its own word
+  nagtu:{m:'nagtu-',es:'bajar',en:'come down',fx:'down',turns:3}
+});
+```
+
+| `fx` | What happens to the foe |
+|---|---|
+| `sleep` | sleeps for `turns`; a blow wakes it |
+| `weak` | its blows are halved for `turns` |
+| `stun` | loses `turns` turns |
+| `near` | comes close: the next blow on it is half again as strong |
+| `back` | steps back: its next blow misses |
+| `down` | a flier comes down for `turns` |
+| `break` | its armour breaks for the rest of the fight |
+| `hold` | does not attack this turn (a boss hits half as hard) |
+| `dot` | is hurt a little at each of its turns, for `turns` |
+| `flee` | may run away (no reward), likelier when hurt |
+
+A root can also be impersonal, like the games' weather words: `imp:1, form:neg=>'nagpe llüfke', cool:3` has no ending, falls on all the foes, and rests three turns.
+
+- **Variety.** A word not said in the last two turns adds `variety` to its blow.
+- **Ka rupa.** The last command can be repeated with one tap.
+- **Newen.** Every command that fits earns one point, up to `spMax`. Special words spend them: `NB.addSpecials({lawen:{m:'Lawentun',cost:2,es,en,heal:8}})`; also `all:1.5` (a blow on everyone), `one:3`, `twice:1` (two commands in one turn), or `run(B,actor,done)`. The player knows the ones in `S.specials`.
+
+Foes can have traits and their own moves:
+
+```js
+NB.addFoes({ futrakura:{m:'fütra kura wekufü',pic:'kura',hp:40,atk:5,size:68,
+  fly:1,          // blows do not reach it until a 'down' word
+  armor:1,        // blows do a third until a 'break' word
+  boss:1,         // does not sleep, lose turns or flee
+  block:.2,       // chance to block a blow
+  quiz:'ngen',    // the question that finishes it
+  moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.7,tell:[lines]},{w:1,kind:'heal',n:8},{w:1,kind:'call',who:'kolokolo'}] } });
+```
+
+The first time a blow fails against a flier, armour or a block, one line says why.
+
+### The question that finishes a boss
+
+A boss with `quiz:'pool'` does not fall when its strength runs out. It staggers, time stops, and one question from the pool is asked. Right: it falls. Wrong: it straightens with 30% of its strength, and the answer is shown.
+
+```js
+NB.addQuiz('ngen',[ {m:'Amuimi.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:1},
+                    {m:'Amuan.',es:'¿Qué dice?',en:'What does it say?',o:[['voy a ir','I will go'],['fui','I went']],a:0} ]);
+```
+
+### Companions
+
+```js
+NB.addMembers({ kuku:{name:'Kuku',pic:'kuku',look:{...},max:16,atk:3,def:1,roots:['umawtu','llüka']} });
+joinParty('kuku');   leaveParty('kuku');
+```
+
+Each companion stands with the hero, has their own strength (shown at their feet) and speaks in turn with their own roots; foes strike any of them. Newen is shared. The fight is lost when everyone is down; a companion who fell gets back up after a win, and fires restore everyone.
+
+### Writing another rule set
 
 ```js
 NB.rules('weupin',{
@@ -161,17 +233,19 @@ NB.rules('weupin',{
 });
 ```
 
-`B` gives `foes`, `alive()`, `hitFoe(f,n)`, `hitHero(n)`, `healHero(n)`, `float(x,y,text,colour)`, `wait(frames,fn)`, `opts`, `turn`, and the animation calls:
+`B` gives `foes`, `alive()`, `party`, `up()` (members still standing), `actor`, `hitFoe(f,n)`, `hitHero(n)`, `hitMember(m,n)`, `healMember(m,n)`, `addFoe(id)`, `float(x,y,text,colour)`, `wait(frames,fn)`, `opts`, `turn`, and the animation calls:
 
 ```js
-B.speak('amutunge', [foe], f => B.hitFoe(f,5), done);   // the word flies from the hero to each foe; with [] it falls apart in the air
-B.strike(foe, 3, done);                                 // the foe draws back, rushes in, lands 3 damage, returns
+B.speak('amutunge', [foe], f => B.hitFoe(f,5), done, who);   // the word flies from a member to each foe; with [] it falls apart
+B.strike(foe, 3, done, who);                            // the foe draws back, rushes in, lands 3 damage on a member, returns
 B.vfx('amutu', x, y);                                   // a drawn effect from art/vfx/amutu/, or sparks if there is none
 B.tween(foe,'ox',-40,12,'out',then);                    // move any value over 12 frames (ease: io, in, out, lin)
 B.settle(10, then);                                     // wait until nothing is moving, then 10 frames more
 ```
 
-With four drawn battle frames, the hero's are the poses ready, speaking, victory and hurt (the order of the games' sheets). A foe goes down by its `defeat`: `'leave'` (it turns and runs off; the default), `'fade'`, or `'shatter'` (it breaks into pieces that fall and settle; the default for a boss), or by its own `defeat_<n>` frames. Drawn foes are taken to face left on their sheets and are mirrored to face the hero; say `faces:'right'` for one drawn the other way. A game sets its default with `cfg.rules`; a map (`rules:'name'`) or a single fight (`startBattle(party,{rules:'name'})`) can use another. This is how Petu Mongeleiñ's words of power and the trilogy's verb commands can live on one engine.
+With four drawn battle frames, a member's are the poses ready, speaking, victory and hurt (the order of the games' sheets). A foe goes down by its `defeat`: `'leave'` (it turns and runs off; the default), `'fade'`, or `'shatter'` (it breaks into pieces that fall and settle; the default for a boss), or by its own `defeat_<n>` frames. Drawn foes are taken to face left on their sheets and are mirrored to face the hero; say `faces:'right'` for one drawn the other way.
+
+A game sets its default rule set with `rules:'name'`; a map (`rules:'name'`) or a single fight (`startBattle(party,{rules:'name'})`) can use another. This is how Petu Mongeleiñ's words of power and the trilogy's verb commands can live on one engine.
 
 ## 7. Shops, the book, breakdown, tasks, warps, slots
 
@@ -210,7 +284,7 @@ NB.on('mapLoaded', id => {...});   NB.on('battleWon', opts => {...});   NB.on('s
 NB.on('defeat', () => {...; return true});     // return true to replace the engine's own behaviour
 ```
 
-Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, weather, bought, battleStart, battleDraw, spoken, battleWon, defeat`.
+Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, weather, bought, joined, answered, quizAnswered, battleStart, battleDraw, spoken, battleWon, defeat`.
 
 Outdoor maps pass through day, dusk, night and dawn over twelve minutes of play (`day:false` in the game's settings turns it off). Fires, and the doorways of rukas you can enter, glow in the dark. When the weather changes the engine calls `NB.on('weather',(kind,mapId)=>{...})`, so the pack can name it in its own language; `NB.setWeather('rain')` sets it for a story moment.
 

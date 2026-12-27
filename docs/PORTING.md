@@ -19,9 +19,9 @@ Counts are from each repository's `src/` at its current `main`, with lines of em
 - The sequels carry the first game's content: `scripts.js` has 1,915 code lines and `maps.js` 671 in both Kuyfi Mapu and Ñampulkafe, almost all of it Kewün Newen's.
 - Ñampulkafe's build joins 213 files in a fixed order. Many later files change earlier ones by wrapping their functions (for example `kuytouch.js` wraps `buildLayers` and `gpix`), so the order is load-bearing and nothing can be taken out alone.
 
-## What Nodnarb 0.5.0 has
+## What Nodnarb 0.6.0 has
 
-Engine: 1720 lines of JavaScript in 22 files, plus the page shell. Taken from the games with the game content removed:
+Engine: 1887 lines of JavaScript in 22 files, plus the page shell. Taken from the games with the game content removed:
 
 | Part | From | State |
 |---|---|---|
@@ -51,7 +51,14 @@ Engine: 1720 lines of JavaScript in 22 files, plus the page shell. Taken from th
 | Push and pull blocks, plates, gates | `maplogic.js` | ported |
 | People on set paths and wandering; visible foes; random fights | `maplogic.js` | ported, simpler |
 | Battle stage, turn loop, rewards, levels, defeat | `battle.js` | rewritten as stage plus rule sets |
-| Root + ending commands with number agreement | `battle.js` | ported as rule set "verbs" (basic) |
+| Commands: root, who (one or all), ending that agrees; the hint after a wrong ending; Ka rupa | `battle.js` (`pickTarget`, `pickEnd`, `resolve`) | ported as data in rule set "verbs" |
+| The negative (-kil-) as its own command | `battle.js` | ported |
+| What words do: sleep, fear, fall, come close, step back, come down, break, hold, flee; fliers and armour | `battle.js` (`resolve`) | ported as ten general effects; each game's special cases (seals, dreaming, hidden foes, the weather fights) are not |
+| Variety bonus, impersonal words with a rest between uses | `battle.js` | ported |
+| Newen and special words (heal, a blow on all, two commands in a turn) | `battle.js` (`SPECIALS`) | ported as data; the wiño and kürüf specials are for the pack to define |
+| The question that finishes a boss | `battle.js` (`ngenQuiz`) | ported, with the 30% rule |
+| Companions with their own turn and words, strength bars for all | Kuyfi Mapu's party battles | ported in general form; Kuyfi's joint Trawün words and Petu's rules are not |
+| Foes with moves (a big blow with a warning, healing, calling another) | `battle.js` (`enemyPhase`) | ported in general form |
 | Pause menu, settings | `pause.js` | basic |
 | Shop with quantities, gear that changes the hero's numbers | `scripts.js` (`shop`), `state.js` (`GEAR`) | ported; the shop's words come from the pack |
 | The book (chillka) with pages gated by flags | `pause.js` (`BOOK`) | ported |
@@ -69,8 +76,8 @@ New in the engine (not in the games): the pack registry, hooks in place of funct
 Each of these exists in one or more of the games and has to be lifted, generalized and tested before that game can run on Nodnarb:
 
 1. Parts of the drawn-art pipeline: seated people, enemies' walking frames on the map (`walkdata.js`), animals (`animdata.js`, `kuyanimdata.js`), cutscene bodies and busts, 2x ground, and the special ground kinds (snow, lava, city).
-2. Boss stages (several forms, barriers, summons), the review question that finishes a boss, and each game's scripted boss defeats.
-3. Party battles (Kuyfi Mapu, Petu Mongeleiñ), companions on the map, summons.
+2. Boss stages (several forms, seals, barriers), each game's scripted boss defeats, the battle tutorial, level scaling by region, and the play statistics the games keep (`track`).
+3. Companions walking behind the hero on the map, summoned animals, Kuyfi Mapu's joint words, Petu Mongeleiñ's own rule set.
 4. Cutscenes and films, the opening, end credits.
 5. Ambience sounds (waves, rain, wind).
 6. The atlas, the arena, the nemülwe and trawün rukas, special gear effects (the trutruka's stun, the lafkenkura's recovery).
@@ -84,7 +91,7 @@ Items 9 and most of 4 are game content and should stay in their packs; the engin
 
 1. **Now (done):** core engine, demo, tests.
 2. **Graphics layer:** done through 0.3.0 for the map and for still battle art. Battle animation came in 0.4.0. Left: seated people, animals, enemies walking on the map, 2x ground.
-3. **Battle layer:** sprites, backdrops, sequences; the trilogy's full verb rules; a party rule set.
+3. **Battle layer:** done in general form through 0.6.0 (animation, the verb rules, companions, the boss question). What is left is each game's own special cases, which are best lifted while porting that game.
 4. **Systems:** shops, gear, book, breakdown, tasks, warps and slots are in (0.5.0). Left: update banner, APK and desktop wrappers.
 5. **Move Ñampulkafe onto Nodnarb**, chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.
 6. **Kuyfi Mapu**, which shares 95% of its code with Ñampulkafe.

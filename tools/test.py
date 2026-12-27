@@ -59,25 +59,26 @@ with sync_playwright() as pw:
     ok('the edge of a map leads to the next',ev('CUR')=='rupu' and pos()==(0,5),ev('CUR'))
     ev('NB.tick(30)');shot('06_rupu');ev('loadMap("lof",12,8);NB.tick(140)');shot('06b_lof_close');ev('loadMap("rupu",3,8);NB.tick(140)');shot('06c_tall');ev('loadMap("rupu",0,5);NB.tick(5)')
     # --- a battle with two foes: the ending has to agree with their number
-    def fight(root='amutu',wrong_first=False):
-        first=True
-        for _ in range(400):
+    def fight():
+        """play a battle to its end: the first ★ word, to all of them when there are several, with the ending that fits"""
+        for _ in range(600):
             if ev('mode')!='battle':return
             k=ev('active?active.kind:""')
             if k=='say':pg.wait_for_timeout(30);A()
             elif k=='menu':
-                n=ev('B.alive().length');opts=ev("[...document.querySelectorAll('#menu .opt .om')].map(e=>e.textContent)")
-                if any(o.startswith(root+'-') for o in opts):menu_click(root+'-')
-                elif any(o.startswith(root+'nge') for o in opts):
-                    e='nge' if n==1 else 'mu' if n==2 else 'mün'
-                    if wrong_first and first:e='mün' if n<3 else 'mu';first=False
-                    menu_click(root+e)
-                else:menu_click(opts[0])
+                n=ev('B.alive().length');opts=ev("[...document.querySelectorAll('#menu .opt:not(:disabled) .om')].map(e=>e.textContent)");pm=ev("(document.querySelector('#menu .p .m')||{}).textContent||''")
+                if pm.startswith('«'):
+                    ans=ev("(()=>{const m=document.querySelector('#menu .p .m').textContent.replace(/[«»]/g,'');for(const k in NB.quizzes)for(const q of NB.quizzes[k])if(q.m===m){const o=q.o[q.a];return Array.isArray(o)?o[Math.max(0,NB.cfg.langs.indexOf(S.gloss))]:o}return null})()");menu_click(ans)
+                elif '-nge' in opts:menu_click('-nge' if (n==1 or not fight.kom) else '-mu' if n==2 else '-mün')
+                elif 'Kom' in opts:fight.kom=True;menu_click('Kom')
+                else:
+                    fight.kom=False;star=[o for o in opts if o.startswith('★')];menu_click(star[0] if star else opts[0])
             ev('NB.tick(12)')
+    fight.kom=False
     ev('startBattle(["kolokolo","kolokolo"],{});NB.tick(90)')
     ok('a battle starts and asks for a command',ev('mode')=='battle' and ev('active&&active.kind')=='menu');shot('07_battle')
-    hp=ev('B.foes.map(f=>f.hp)');menu_click('amutu-');shot('08_endings');menu_click('amutumün');ev('NB.tick(100)')
-    ok('a wrong ending loses the turn',ev('B.foes.map(f=>f.hp)')==hp and 'amutumün' in (pg.inner_text('#dlg .g') or ''));clear()
+    hp=ev('B.foes.map(f=>f.hp)');menu_click('★ amutu-');shot('08_targets');menu_click('Kom');shot('08_endings');menu_click('-mün');ev('NB.tick(100)')
+    ok('a wrong ending loses the turn',ev('B.foes.map(f=>f.hp)')==hp and '-mu' in (pg.inner_text('#dlg .g') or ''));clear()
     ev('S.hp=NB.stat.maxHP()');g0=ev('S.gold');fight()
     ok('the right ending wins the fight',ev('mode')=='map' and ev('S.gold')==g0+6 and ev('S.xp+S.lvl*100')>100,ev('[mode,S.gold,S.xp]'))
     ev('S.hp=NB.stat.maxHP()')
@@ -107,7 +108,7 @@ with sync_playwright() as pw:
     # --- words, pause menu, saving and continuing
     ev('loadMap("rupu",26,4);NB.tick(5)');face('up');A();clear()
     ok('a chest can teach a root',ev('S.roots.indexOf("umawtu")')>=0)
-    ev('startBattle(["kolokolo"],{});NB.tick(90)');menu_click('umawtu-');menu_click('umawtunge');ev('NB.tick(40)')
+    ev('startBattle(["kolokolo"],{});NB.tick(90)');menu_click('umawtu-');menu_click('-nge');ev('NB.tick(40)')
     ok('a root can put a foe to sleep',ev('mode')=='battle' and (ev('B.foes[0].st.sleep||0')>=1 or ev('B.turn')>1));fight()
     ev('NB.press("B");NB.tick(2)');ok('the pause menu opens',ev('active&&active.kind')=='menu');shot('12_pause')
     ev('NB.press("B");NB.tick(2)')
@@ -132,12 +133,64 @@ with sync_playwright() as pw:
     ev('NB.setWeather("rain");NB.tick(40)');ok('the weather can change',ev('wxNow()')=='rain');shot('16_rain')
     ev('NB.setWeather("sun");S.time=Math.floor(DAYCYC*.8);NB.tick(3)');ok('night falls',ev('dayPhase().name')=='night');shot('17_night')
     ev('S.time=0;S.baseAtk=5;S.hp=NB.stat.maxHP();loadMap("rupu",18,6);NB.tick(3);startBattle(["kolokolo","kolokolo","kura"],{});NB.tick(12)');shot('18a_spin');ev('NB.tick(90)');pg.wait_for_timeout(450);shot('18_battle_art')
-    menu_click('amutu-');menu_click('amutumün');ev('NB.tick(14)');shot('19_word');ok('the spoken word flies to the foes',ev('B.hero.pose')=='cast' and ev('B.fx.some(e=>e.hold)'))
+    menu_click('★ amutu-');menu_click('Kom');menu_click('-mün');ev('NB.tick(14)');shot('19_word');ok('the spoken word flies to the foes',ev('B.hero.pose')=='cast' and ev('B.fx.some(e=>e.hold)'))
     ev('NB.tick(20)');shot('20_impact');ok('a drawn effect plays as it lands',ev('!!NB.art.set("vfx","amutu")') and ev('B.foes.every(f=>f.hp<f.max)'))
     ev('NB.tick(30);B.hitFoe(B.foes[0],99);NB.tick(22)');shot('21_leave');ok('a beaten foe turns and leaves',ev('B.foes[0].dying&&B.foes[0].ox<0'));ev('NB.tick(40)');ok('and is gone',ev('!!B.foes[0].gone'))
     ev('B.foes[2].def=Object.assign({},B.foes[2].def,{defeat:"shatter"});B.hitFoe(B.foes[2],99);NB.tick(26)');shot('22_shatter');ok('a foe can break into pieces',ev('B.foes[2].frags&&B.foes[2].frags.list.length')>=6)
     ev('NB.tick(70);B.strike(B.foes[1],2,()=>{});NB.tick(21)');shot('23_strike');ok('a foe rushes in to strike',ev('B.foes[1].ox')>40 or ev('B.hero.pose')=='hurt',ev('[B.foes[1].ox,B.hero.pose]'))
     ev('S.hp=NB.stat.maxHP();NB.tick(60);B.hitFoe(B.foes[1],99);menu.style.display="none";active=null;battleEnd();NB.tick(150)');pg.wait_for_timeout(100);shot('24_win');ok('the hero celebrates a win',ev('B&&B.hero.pose')=='win')
+    # --- the full verb rules: who is spoken to, fliers, armour, the negative, newen, the boss question, companions
+    def until_menu(n=80):
+        for _ in range(n):
+            k=ev('mode==="battle"&&active?active.kind:""')
+            if k=='menu':return True
+            if k=='say':pg.wait_for_timeout(30);A()
+            ev('NB.tick(10)')
+        return False
+    opts=lambda:ev("[...document.querySelectorAll('#menu .opt .om')].map(e=>e.textContent)")
+    ev('NB.tick(200)');clear();ev('menu.style.display="none";active=null;if(B)endBattle();S.flags={};S.party=[];S.roots=["amutu","küpa","nagtu","trafo","umawtu"];S.specials=["lawen","epu"];S.sp=0;S.baseAtk=6;S.baseMax=60;S.hp=60;loadMap("rupu",18,6);NB.tick(3);startBattle(["chonchon","kura"],{});NB.tick(90)')
+    until_menu();menu_click('★ amutu-');shot('31_targets')
+    ok('with several foes the player chooses one of them or all',opts()==['choñchoñ','kura wekufü','Kom'])
+    menu_click('choñchoñ');ok('then the ending, with the command in view',ev("document.querySelector('#menu .p .m').textContent").startswith('amutu-___') and opts()[:3]==['-nge','-mu','-mün'])
+    menu_click('-nge');ev('NB.tick(40)');ok('a blow does not reach a flier',ev('B.foes[0].hp')==9);until_menu()
+    ok('a fitting command earns newen',ev('S.sp')==1)
+    menu_click('nagtu-');menu_click('choñchoñ');menu_click('-nge');ev('NB.tick(34)');ok('a word brings it down',ev('B.foes[0].st.down')>=2);until_menu()
+    menu_click('★ amutu-');menu_click('choñchoñ');menu_click('-nge');ev('NB.tick(34)');ok('and then the blow lands',ev('B.foes[0].hp')<=4,ev('B.foes[0].hp'));until_menu()
+    h0=ev('B.foes[1].hp');menu_click('★ amutu-')
+    if 'Kom' in opts():menu_click('kura wekufü')
+    menu_click('-nge');ev('NB.tick(34)');h1=ev('B.foes[1].hp');ok('armour takes most of a blow',h0-h1<=3,(h0,h1));until_menu()
+    menu_click('★ trafo-')
+    if 'Kom' in opts():menu_click('kura wekufü')
+    menu_click('-nge');ev('NB.tick(34)');ok('a word breaks the armour',ev('B.foes[1].st.broken')==1);until_menu()
+    ok('the negative is its own word in the menu',any(o=='küpakil-' for o in opts()),opts())
+    menu_click('küpakil')
+    if 'Kom' in opts():menu_click('kura wekufü')
+    menu_click('-nge');ev('NB.tick(30)');ok('told not to come, it holds back',ev('B.foes[1].st.held')==1);hp0=ev('S.hp');until_menu();ok('and does not strike that turn',ev('S.hp')>=hp0-0 or ev('B.alive().length')>1)
+    ev('S.hp=20;S.sp=3');until_menu();menu_click('Newen');shot('32_newen');menu_click('Lawentun');ev('NB.tick(40)')
+    ok('a special word spends newen and heals',ev('S.sp')==1 and ev('S.hp')>=24,ev('[S.sp,S.hp]'));until_menu()
+    ev('S.sp=3');menu_click('Newen');menu_click('Epu dungun');ok('another gives two commands in one turn',ev('B.twice')==2);until_menu()
+    t0=ev('B.turn');menu_click(opts()[0] if opts()[0].startswith('Ka rupa') else '★ amutu-')
+    if 'Kom' in opts():menu_click('kura wekufü')
+    if '-nge' in opts():menu_click('-nge')
+    ev('NB.tick(40)');until_menu();ok('the second command comes before the foes move',ev('B.turn')==t0 or ev('mode')!='battle',ev('[B&&B.turn,mode]'))
+    ev('menu.style.display="none";active=null;endBattle();S.hp=60;S.baseAtk=80;loadMap("lolo",10,5);NB.tick(3);startBattle(["futrakura"],{boss:true});B.foes[0].st.broken=1;B.foes[0].def=Object.assign({},B.foes[0].def,{block:0});NB.tick(90)')
+    until_menu();menu_click('★ amutu-');menu_click('-nge');ev('NB.tick(40)')
+    ok('a boss with a question staggers instead of falling',ev('B.foes[0].stag')==True and not ev('B.foes[0].dead'))
+    for _ in range(30):
+        if ev("active&&active.kind==='menu'&&(document.querySelector('#menu .p .m')||{}).textContent.startsWith('«')"):break
+        clear();ev('NB.tick(6)')
+    shot('33_quiz')
+    wrong=ev("(()=>{const m=document.querySelector('#menu .p .m').textContent.replace(/[«»]/g,'');const q=NB.quizzes.ngen.find(q=>q.m===m),li=Math.max(0,NB.cfg.langs.indexOf(S.gloss)),t=o=>Array.isArray(o)?o[li]:o;return t(q.o[(q.a+1)%q.o.length])})()")
+    menu_click(wrong);ev('NB.tick(10)')
+    ok('a wrong answer gives it back 30%',ev('B.foes[0].hp')==12 and not ev('B.foes[0].stag'),ev('B.foes[0].hp'))
+    ev('S.hp=60');fight();ok('the right answer is the final blow',ev('mode')=='map' and ev('!!S.flags["foe:lolo:boss"]')==False)
+    ev('S.baseAtk=6;S.hp=60;joinParty("kuku");loadMap("rupu",18,6);NB.tick(3);startBattle(["kolokolo","kolokolo"],{});NB.tick(90)');until_menu()
+    ok('a companion stands with the hero',ev('B.party.length')==2 and ev("document.querySelector('#menu .p .m').textContent")=='Millaray')
+    menu_click('★ amutu-');menu_click('Kom');menu_click('-mu');ev('NB.tick(40)');until_menu();shot('34_party')
+    ok('and speaks in her turn with her own words',ev("document.querySelector('#menu .p .m').textContent")=='Kuku' and 'umawtu-' in opts() and not any('amutu' in o for o in opts()),opts())
+    menu_click('umawtu-');menu_click('Kom');menu_click('-mu');ev('NB.tick(40)');ok('her word puts both to sleep',ev('B.foes.filter(f=>!f.dead).every(f=>f.st.sleep>0)'))
+    ev('B.strike(B.foes[0],3,()=>{},B.party[1]);NB.tick(40)');ok('a foe can strike the companion',ev('S.party[0].hp')==13,ev('S.party[0].hp'))
+    n0=ev('B.foes.length');ev('B.addFoe("chonchon");NB.tick(30)');ok('a foe can join in the middle of a fight',ev('B.foes.length')==n0+1 and ev('B.alive().length')==n0+1)
     # --- game systems: tasks, shop, gear, book, breakdown, warps, slots
     ev('NB.tick(200)');clear();ev('menu.style.display="none";active=null;if(B)endBattle();S.flags={};S.gold=100;S.gear={};S.hp=NB.stat.maxHP();loadMap("lof",15,5);NB.tick(5)');clear()
     ok('the first task is open',ev('questList().filter(x=>!x.done).map(x=>x.q.id).join()')=='kuku')
@@ -153,9 +206,9 @@ with sync_playwright() as pw:
     menu_click('futrawino' if False else 'fütra wiño');menu_click('Ngillalayafiñ');ok('saying no buys nothing',ev('S.gold')==50);menu_click('Pewkayal');clear()
     ev('NB.press("B");NB.tick(2)');menu_click('Chillka');shot('27_book');ok('the book opens from the pause menu',any(t.startswith('-nge') for t in ev("[...document.querySelectorAll('#menu .opt .om')].map(e=>e.textContent)")))
     ev('NB.press("B");NB.tick(2);NB.press("B");NB.tick(2)')
-    ev('loadMap("ruka1",5,2);NB.tick(5)');face('right');A();pg.wait_for_timeout(100)
+    ev('delete S.flags.kuku_taught;loadMap("ruka1",5,2);NB.tick(5)');face('right');A();pg.wait_for_timeout(100)
     ok('unchecked breakdowns are hidden from players',not pg.is_visible('#dlg .ds'));clear()
-    ev('window.NB_MASTER=1');face('right');A();pg.wait_for_timeout(100)
+    ev('delete S.flags.kuku_taught;window.NB_MASTER=1;loadMap("ruka1",5,2);NB.tick(5)');face('right');A();pg.wait_for_timeout(100)
     ok('and shown in the master copy',pg.is_visible('#dlg .ds'));pg.click('#dlg .ds');shot('28_breakdown')
     ok('the breakdown shows the parts with a warning','amu' in pg.inner_text('#desgp') and '⚠' in pg.inner_text('#desgp'));ev('NB.press("A");NB.tick(2);window.NB_MASTER=0');clear()
     ev('loadMap("lof",21,8);NB.tick(5)');face('up');A()

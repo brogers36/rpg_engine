@@ -16,8 +16,8 @@ function hitSparks(B,x,y,col,n){const ps=[];for(let i=0;i<n;i++){const a=Math.ra
 function wordText(c,word,x,y,a,col){c.font='bold 10px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='middle';c.globalAlpha=a;
   c.fillStyle='#1a1030';for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1]])c.fillText(word,x+dx,y+dy);c.fillStyle=col;c.fillText(word,x,y);c.globalAlpha=1;c.textAlign='left';c.textBaseline='alphabetic'}
 /* the spoken word in the air: it leaves the hero's hand and arcs to each foe it is said to */
-function speakWord(B,word,targets,hit,done){
-  const h=B.hero;h.pose='cast';h.poseT=34;sfx('cast');const x0=B.hx-20,y0=B.hy-34;let last=0;
+function speakWord(B,word,targets,hit,done,h){
+  h.pose='cast';h.poseT=34;sfx('cast');const x0=h.x-20,y0=h.y-34;let last=0;
   const fly=(x1,y1,n,i,land)=>{B.fx.push({t:-i*4,n,hold:1,
     draw(c){const k=EASE.io(this.t/this.n),x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-Math.sin(k*Math.PI)*18;
       for(let q=3;q>0;q--){const kq=Math.max(0,k-q*.05),xq=x0+(x1-x0)*kq,yq=y0+(y1-y0)*kq-Math.sin(kq*Math.PI)*18;wordText(c,word,Math.round(xq),Math.round(yq),.16*(4-q)/3,'#a8c8f8')}
@@ -25,17 +25,19 @@ function speakWord(B,word,targets,hit,done){
     step(){if(this.t===this.n-1)land()}})};
   if(targets.length){targets.forEach((f,i)=>{const n=22;last=Math.max(last,n+i*4);fly(f.x,f.y-(f.def.size||28)/2,n,i,()=>hit(f))});B.wait(last+2,done)}
   else{   // a word that fits no one: it reaches the middle of the stage, loses its light and falls apart
-    const fs=B.alive(),x1=fs.reduce((a,f)=>a+f.x,0)/Math.max(1,fs.length)+18,y1=B.hy-40;
+    const fs=B.alive(),x1=fs.reduce((a,f)=>a+f.x,0)/Math.max(1,fs.length)+18,y1=h.y-40;
     fly(x1,y1,22,0,()=>{sfx('bad');const cs=[...word].map((ch,i)=>({ch,x:x1+(i-word.length/2)*6,y:y1,vx:(Math.random()-.5)*1.4,vy:-Math.random()*1.5,a:0,va:(Math.random()-.5)*.3}));
       B.fx.push({t:0,n:44,hold:1,draw(c){c.font='bold 10px ui-monospace,Menlo,monospace';c.globalAlpha=1-this.t/this.n;for(const q of cs){c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.a);c.fillStyle='#1a1030';c.fillText(q.ch,1,1);c.fillStyle='#9a9ab0';c.fillText(q.ch,0,0);c.restore()}c.globalAlpha=1},
-        step(){for(const q of cs){q.x+=q.vx;q.y+=q.vy;q.vy+=.18;q.a+=q.va;if(q.y>B.hy+4){q.y=B.hy+4;q.vy*=-.3;q.vx*=.6}}}})});
+        step(){for(const q of cs){q.x+=q.vx;q.y+=q.vy;q.vy+=.18;q.a+=q.va;if(q.y>h.y+4){q.y=h.y+4;q.vy*=-.3;q.vx*=.6}}}})});
     B.wait(22+46,done)}}
 /* a foe draws back, rushes at the hero, lands its blow and returns to its place */
-function foeStrike(B,f,dmg,done){
-  const reach=B.hx-26-f.x,up=f.def.fly?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
-  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,6,'in')});
-    B.tween(f,'ox',reach,12,'in',()=>{if(off())return done&&done();B.hitHero(dmg);
-      B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(B.hx-18+k*6,B.hy-44+k*8);c.lineTo(B.hx+6-k*4,B.hy-10-k*6);c.stroke();c.lineWidth=1}});
+function foeStrike(B,f,dmg,done,m,miss){
+  const reach=m.x-26-f.x,up=f.def.fly&&!(f.st.down>0)?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
+  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
+    B.tween(f,'ox',miss?reach-22:reach,12,'in',()=>{if(off())return done&&done();
+      if(miss){B.float(m.x,m.y-48,'…','#a8c8f8');sfx('move')}
+      else{B.hitMember(m,dmg);
+        B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(m.x-18+k*6,m.y-44+k*8);c.lineTo(m.x+6-k*4,m.y-10-k*6);c.stroke();c.lineWidth=1}})}
       B.wait(6,()=>{if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
 /* the foe's picture as it stands on the stage, on a canvas (for breaking it apart) */
 function foeImage(f){const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic),fr=set&&set.battle&&set.battle[0];

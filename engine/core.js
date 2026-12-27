@@ -4,7 +4,7 @@
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.5.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.6.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -82,7 +82,7 @@ let SLOT=1;
 const slotKey=n=>saveKey()+(n>1?'_s'+n:'');
 function newState(hero){const c=NB.cfg,h=c.heroes[hero]?hero:Object.keys(c.heroes)[0];
   const s={v:1,hero:h,name:c.heroes[h].name,gloss:LANG,map:c.start.map,x:c.start.x,y:c.start.y,dir:'down',
-    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,
+    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,party:[],sp:0,specials:[],
     save:{map:c.start.map,x:c.start.x,y:c.start.y},time:0};
   if(c.newState)Object.assign(s,c.newState(s)||{});return s}
 function persist(){try{if(typeof M!=='undefined'&&M&&mode==='map'){S.map=CUR;S.x=P.x;S.y=P.y;S.dir=P.dir}localStorage.setItem(slotKey(SLOT),JSON.stringify(S))}catch(e){}}

@@ -2,7 +2,7 @@
 
 Nodnarb is a small 2D engine for top-down RPGs that run in a browser, as an installable web app, with or without a connection. It is drawn from the engine that grew inside four games: *Kewün Newen*, *Kuyfi Mapu*, *Ñampulkafe* and *Petu Mongeleiñ*. Its purpose is to be the one shared base for future games, so that a fix or a feature is written once.
 
-**Version 0.5.0 (27 December 2026).** The core every game needs; the games' own base art (per-pixel ground, classic figures, trees, rocks, rukas); and now their drawn art too: people, foes, land objects and battle backdrops are found by file name in a pack's `art/` folder, at twice the detail where the art has it, with day and night, weather, firelight and smoke over the map. Battles are animated: the spoken word flies to the foes, drawn effects play as it lands, foes rush in to strike, and a beaten foe leaves, fades or breaks into pieces. Around them are the systems of a full game: shops and gear, the book, word breakdown (÷), tasks with a guide, warp points, and three save slots. `tools/import_art.py` brings a game's existing art into a pack. Proven by a small demo game and an automated playthrough (61 checks).
+**Version 0.6.0 (27 December 2026).** The core every game needs; the games' own base art (per-pixel ground, classic figures, trees, rocks, rukas); and now their drawn art too: people, foes, land objects and battle backdrops are found by file name in a pack's `art/` folder, at twice the detail where the art has it, with day and night, weather, firelight and smoke over the map. Battles are animated: the spoken word flies to the foes, drawn effects play as it lands, foes rush in to strike, and a beaten foe leaves, fades or breaks into pieces. Around them are the systems of a full game: shops and gear, the book, word breakdown (÷), tasks with a guide, warp points, and three save slots. The trilogy's battle rules are in as data: who is spoken to, the ending that agrees, the negative, fliers and armour, special words paid with newen, companions who speak in their turn, and the question that finishes a boss. `tools/import_art.py` brings a game's existing art into a pack. Proven by a small demo game and an automated playthrough (83 checks).
 
 It does not yet do everything the four games do; `docs/PORTING.md` lists what is in, what is not, and the order of work.
 
@@ -15,7 +15,7 @@ Nothing in `engine/` names a place, a person, a word or an enemy of any game. A 
 ```
 python3 tools/build.py games/demo --out www     # builds the demo into www/
 python3 tools/build.py games/demo --master      # testing copy: jump to any map
-python3 tools/test.py                           # plays the demo start to finish in headless Chrome (61 checks)
+python3 tools/test.py                           # plays the demo start to finish in headless Chrome (83 checks)
 python3 tools/import_art.py <game>/src games/mygame --people millaray --foes kolokolo --land tree_lafken --bg k_cave --vfx amutu
 ```
 
@@ -42,7 +42,7 @@ engine/            the engine (edit these to change every game)
   map.js           maps, movement, people on paths, blocks, chests, doors, camera, HUD
   battle.js        the battle stage and turn loop; what a turn is comes from a rule set
   battlefx.js      battle animation: the flying word, drawn effects, strikes, and the ways a foe goes down
-  rules_verbs.js   rule set "verbs": a command is a verb root plus an ending that agrees in number
+  rules_verbs.js   rule set "verbs": the trilogy's battle system as data (roots, endings, negative, effects, newen, companions)
   pause.js         pause menu and settings
   systems.js       shops, gear, the book, word breakdown (÷), tasks, warp points, save slots
   strings.js       the engine's own texts (es, en, pt)

@@ -18,16 +18,47 @@ NB.game({
   start:{map:'lof',x:10,y:6},
   titleSong:'intro',battleSong:'battle',bossSong:'boss',
   rules:'verbs',
-  /* how this game's language joins a root and an ending, and what each ending means (rules "verbs") */
-  verbs:{endings:[{m:'-nge',n:1,es:'le hablas a uno',en:'you speak to one'},{m:'-mu',n:2,es:'les hablas a dos',en:'you speak to two'},{m:'-mün',n:3,es:'les hablas a tres o más',en:'you speak to three or more'}],
-         form:(root,e)=>root.m.replace(/-$/,'')+e.m.replace(/^-/,'')},
+  /* how this game's language builds a command (rules "verbs"): endings by number, the negative -kil-, speaking to all */
+  verbs:{endings:[{m:'-nge',n:1,es:'a uno',en:'to one'},{m:'-mu',n:2,es:'a dos',en:'to two'},{m:'-mün',n:3,es:'a tres o más',en:'to three or more'}],
+         form:(root,e,neg)=>root.m.replace(/-$/,'')+(neg?'kil':'')+e.m.replace(/^-/,''),
+         neg:{m:'-kil-'},all:{m:'Kom',es:'todos juntos',en:'all together'},again:{m:'Ka rupa',es:'otra vez',en:'once more'},variety:2,spMax:3},
   newState:()=>({roots:['amutu'],items:{maki:2}})
 });
+/* the roots, their meanings and what each command says (g; ng for the negative) are Kewün Newen's (src/state.js) */
+const one3=(a,b,c)=>[a,b,c];
 NB.addRoots({
-  amutu:{m:'amutu-',es:'irse (de aquí)',en:'go away (from here)',pow:1},
-  umawtu:{m:'umawtu-',es:'dormir',en:'sleep',pow:0,fx:'sleep',turns:2},
-  'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',pow:.5,fx:'weak',turns:3}
+  amutu:{m:'amutu-',es:'irse (de aquí)',en:'go away (from here)',pow:1,
+    g:{es:one3('¡Vete!','¡Váyanse (ustedes dos)!','¡Váyanse (todos)!'),en:one3('Go away!','Go away, you two!','Go away, all of you!')}},
+  'küpa':{m:'küpa-',es:'venir',en:'come',fx:'near',
+    g:{es:one3('¡Ven!','¡Vengan (ustedes dos)!','¡Vengan (todos)!'),en:one3('Come!','Come, you two!','Come, all of you!')},
+    ng:{es:one3('¡No vengas!','¡No vengan (ustedes dos)!','¡No vengan (todos)!'),en:one3("Don't come!","Don't come, you two!","Don't come, all of you!")},
+    neg:{fx:'hold',es:'no venir: no te ataca este turno',en:'not come: it does not attack you this turn'}},
+  umawtu:{m:'umawtu-',es:'dormir',en:'sleep',fx:'sleep',turns:2,
+    g:{es:one3('¡Duerme!','¡Duerman (ustedes dos)!','¡Duerman (todos)!'),en:one3('Sleep!','Sleep, you two!','Sleep, all of you!')}},
+  nagtu:{m:'nagtu-',es:'bajar',en:'come down',fx:'down',turns:3,
+    g:{es:one3('¡Baja!','¡Bajen (ustedes dos)!','¡Bajen (todos)!'),en:one3('Come down!','Come down, you two!','Come down, all of you!')}},
+  'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',fx:'weak',turns:3,
+    g:{es:one3('¡Ten miedo!','¡Tengan miedo (ustedes dos)!','¡Tengan miedo (todos)!'),en:one3('Be afraid!','Be afraid, you two!','Be afraid, all of you!')}},
+  trafo:{m:'trafo-',es:'quebrarse, romperse',en:'break',pow:.65,fx:'break',
+    g:{es:one3('¡Quiébrate!','¡Quiébrense (ustedes dos)!','¡Quiébrense (todos)!'),en:one3('Break!','Break, you two!','Break, all of you!')}}
 });
+/* special words, paid with newen (one is earned with every command that fits); names and meanings from Kewün Newen */
+NB.addSpecials({
+  lawen:{m:'Lawentun',cost:2,es:'Sanar: +8 de vida a todos',en:'Heal: +8 health to everyone',heal:8},
+  epu:{m:'Epu dungun',cost:3,es:'Dos órdenes en un turno (1 vez por pelea)',en:'Two commands in one turn (once per fight)',twice:1}
+});
+/* a companion: she fights at the hero's side with her own words */
+NB.addMembers({
+  kuku:{name:'Kuku',pic:'kuku',look:{t:'F',fixedSkin:1,h:'#c8c8d0',H:'#f4f4fa',s:'#d09868',S:'#a87048',c:'#4a2a5a',C:'#2e1a3a',r:'#c03030'},max:16,atk:3,def:1,roots:['umawtu','llüka']}
+});
+/* the question that finishes a boss: five of Kewün Newen's (NGENQ) */
+NB.addQuiz('ngen',[
+  {m:'Amun.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:0},
+  {m:'Amuimi.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:1},
+  {m:'Umawtuy.',es:'¿Quién durmió?',en:'Who slept?',o:['iñche','eymi','fey'],a:2},
+  {m:'Amuan.',es:'¿Qué dice?',en:'What does it say?',o:[['voy a ir','I will go'],['fui','I went'],['suelo ir','I usually go']],a:0},
+  {m:'Amuken.',es:'¿Qué dice?',en:'What does it say?',o:[['suelo ir','I usually go'],['voy a ir','I will go'],['no fui','I did not go']],a:0}
+]);
 NB.addItems({
   maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8,p:5},
   kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16,p:10}
@@ -47,6 +78,7 @@ NB.text({
   shopNo:{m:'Ngillalayafiñ',es:'No lo voy a comprar (volver)',en:'I will not buy it (back)'},
   warpAsk:{m:'Chew amuaimi?',es:'¿A dónde vas?',en:'Where will you go?'},
   warpStay:{m:'Mülekayan faw',es:'Quedarme aquí',en:'Stay here'},
+  bNewen:{m:'Newen',es:'Palabras de poder',en:'Words of power'},
   pBook:{m:'Chillka',es:'Tu libro de palabras',en:'Your book of words'},
   bookHead:{m:'Chillka',es:'Tu libro de palabras. ¿Qué quieres consultar?',en:'Your book of words. What do you want to look up?'}
 });
@@ -83,8 +115,10 @@ NB.addWarps([
 /* pic: the drawn battle frames in art/foes/<pic>/ ; size: how tall the foe stands in battle, in game pixels */
 NB.addFoes({
   kolokolo:{m:'kolokolo',pic:'kolokolo',hp:12,atk:3,def:0,xp:6,gold:3,color:'#b8742a',size:42},
-  kura:{m:'kura wekufü',pic:'kura',hp:18,atk:4,def:1,xp:9,gold:6,color:'#6a6a76',size:44},
-  futrakura:{m:'fütra kura wekufü',pic:'kura',hp:40,atk:6,def:1,xp:40,gold:30,color:'#6a6a76',size:68}
+  chonchon:{m:'choñchoñ',pic:'chonchon',hp:9,atk:3,def:0,xp:5,gold:4,color:'#5a4a6a',size:40,fly:1},               // it flies: nagtu- first
+  kura:{m:'kura wekufü',pic:'kura',hp:16,atk:4,def:1,xp:9,gold:6,color:'#6a6a76',size:44,armor:1},                  // stone: trafo- first
+  futrakura:{m:'fütra kura wekufü',pic:'kura',hp:40,atk:5,def:1,xp:40,gold:30,color:'#6a6a76',size:68,armor:1,boss:1,quiz:'ngen',
+    moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.7,tell:[N('La piedra levanta los dos puños...','The stone raises both fists...')]},{w:1,kind:'call',who:'kolokolo'}]}
 });
 /* a picture from art/: a walking sheet (4 rows: down, left, right, up; 4 steps each) */
 NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,scale:.5});   // drawn at 2x detail, shown at half size

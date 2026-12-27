@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='f163bc7-202612271047';</script>
+<script>window.NB_BUILD='225eede-202612271102';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -93,7 +93,8 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
   </div>
 </div></div>
 <script>const ART={};function __art(o){Object.assign(ART,o)}</script>
-<script src="a/1bd180e4dc12.js"></script>
+<script src="a/8150535ea98a.js"></script>
+<script src="a/3156d430aca7.js"></script>
 
 <script>
 /* ============================================================
@@ -102,7 +103,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.5.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.6.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -180,7 +181,7 @@ let SLOT=1;
 const slotKey=n=>saveKey()+(n>1?'_s'+n:'');
 function newState(hero){const c=NB.cfg,h=c.heroes[hero]?hero:Object.keys(c.heroes)[0];
   const s={v:1,hero:h,name:c.heroes[h].name,gloss:LANG,map:c.start.map,x:c.start.x,y:c.start.y,dir:'down',
-    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,
+    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,party:[],sp:0,specials:[],
     save:{map:c.start.map,x:c.start.x,y:c.start.y},time:0};
   if(c.newState)Object.assign(s,c.newState(s)||{});return s}
 function persist(){try{if(typeof M!=='undefined'&&M&&mode==='map'){S.map=CUR;S.x=P.x;S.y=P.y;S.dir=P.dir}localStorage.setItem(slotKey(SLOT),JSON.stringify(S))}catch(e){}}
@@ -1132,7 +1133,7 @@ function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y
   else if(c.item){giveItem(c.item,c.n||1);const it=NB.items[c.item]||{};lines=[L('',it.m||c.item,...NB.cfg.langs.map(l=>(NB.strings.gotItem[l]||'')+' '+(it[l]||'')))]}
   else lines=[TL('chestEmpty')];
   persist();say((c.say||[]).concat(lines),c.then)}
-function savePoint(){S.hp=NB.stat.maxHP();S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
+function savePoint(){S.hp=NB.stat.maxHP();for(const q of S.party||[])q.hp=(NB.members[q.id]||{}).max||q.hp;S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
 function engage(e){startBattle(e.party,{ent:e,boss:!!e.boss})}
 
 function stepEnts(){
@@ -1209,8 +1210,9 @@ function startBattle(party,opts){
   B={opts,foes:party.map((id,i)=>{const d=NB.foes[id];if(!d)throw new Error('Nodnarb: no foe "'+id+'"');
       return{id,def:d,hp:d.hp,max:d.hp,st:{},flash:0,shake:0,dead:false,i,x:0,y:0,ox:0,oy:0,alpha:1,sq:1}}),
     rules:NB.rulesets[opts.rules||(M&&M.rules)||NB.cfg.rules],t:0,timers:[],floats:[],fx:[],tw:[],quake:0,over:false,turn:0,prevSong:AU.name,
-    hero:{pose:'idle',poseT:0,ox:0,oy:0,flash:0,alpha:1},
+    party:battleParty(),
     alive(){return this.foes.filter(f=>!f.dead)},
+    up(){return this.party.filter(m=>m.hp>0)},
     wait(fr,cb){this.timers.push([this.t+fr,cb])},
     /* wait until every animation in flight has ended (a foe leaving, a word in the air), then a little more */
     settle(fr,cb){const chk=()=>{if(this.fx.some(e=>e.hold)||this.tw.length||this.foes.some(f=>f.dying))this.wait(4,chk);else this.wait(fr,cb)};chk()},
@@ -1220,18 +1222,27 @@ function startBattle(party,opts){
     tween(o,k,to,fr,ease,cb){this.tw.push({o,k,a:o[k],b:to,t:0,n:Math.max(1,fr),ease:ease||'io',cb})},
     hitFoe(f,d){d=Math.max(0,Math.round(d));f.hp=Math.max(0,f.hp-d);f.flash=14;f.shake=10;this.float(f.x,f.y-(f.def.size||28),d,'#ffe48a');sfx('hit');
       f.ox=-5;this.tween(f,'ox',0,10,'out');hitSparks(this,f.x,f.y-(f.def.size||28)/2,'#fff0b0',8);if(d>=f.max*.3)this.quake=10;
-      if(f.hp<=0)foeDefeat(this,f)},
-    hitHero(d){d=Math.max(0,Math.round(d));S.hp=Math.max(0,S.hp-d);const h=this.hero;h.flash=14;h.pose='hurt';h.poseT=26;h.ox=6;this.tween(h,'ox',0,14,'out');
-      this.float(this.hx,this.hy-48,d,'#ff8a8a');hitSparks(this,this.hx-4,this.hy-26,'#ff9a8a',7);sfx('hurt');if(d>=NB.stat.maxHP()*.25)this.quake=10},
-    healHero(d){S.hp=Math.min(NB.stat.maxHP(),S.hp+d);this.float(this.hx,this.hy-48,'+'+d,'#a0f0b8');sfx('heal');
-      for(let i=0;i<10;i++)this.fx.push({t:0,n:34+i*2,x:this.hx-12+Math.random()*24,y:this.hy-4,draw(c){const y=this.y-this.t*.9;c.fillStyle='rgba(160,240,184,'+(1-this.t/this.n).toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y),1,3);c.fillRect(Math.round(this.x)-1,Math.round(y)+1,3,1)}})},
-    /* the hero speaks a word at some foes: it flies to each of them; hit(foe) runs as it lands, then done() */
-    speak(word,targets,hit,done){speakWord(this,word,targets,hit,done)},
-    /* a foe strikes the hero: it draws back, rushes in, lands the blow (dmg) and returns */
-    strike(f,dmg,done){foeStrike(this,f,dmg,done)},
+      if(f.hp<=0){if(f.def.quiz&&NB.quizzes[f.def.quiz]&&!f.quizOK){f.stag=true;sfx('block')}else foeDefeat(this,f)}},   // a boss with a question staggers instead of falling
+    /* blows on the hero's side: hitHero strikes the hero, hitMember any of the party */
+    hitHero(d){this.hitMember(this.party[0],d)},
+    hitMember(m,d){d=Math.max(0,Math.round(d));m.hp=Math.max(0,m.hp-d);m.flash=14;m.pose='hurt';m.poseT=26;m.ox=6;this.tween(m,'ox',0,14,'out');
+      this.float(m.x,m.y-48,d,'#ff8a8a');hitSparks(this,m.x-4,m.y-26,'#ff9a8a',7);sfx('hurt');if(d>=m.max*.25)this.quake=10;
+      if(m.hp<=0){m.pose='hurt';m.poseT=99999;this.tween(m,'alpha',.4,30,'io')}},
+    healHero(d){this.healMember(this.party[0],d)},
+    healMember(m,d){const was=m.hp<=0;m.hp=Math.min(m.max,m.hp+d);if(was){m.pose='idle';m.poseT=0;m.alpha=1}this.float(m.x,m.y-48,'+'+d,'#a0f0b8');sfx('heal');const B2=this;
+      for(let i=0;i<10;i++)this.fx.push({t:0,n:34+i*2,x:m.x-12+Math.random()*24,y:m.y-4,draw(c){const y=this.y-this.t*.9;c.fillStyle='rgba(160,240,184,'+(1-this.t/this.n).toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y),1,3);c.fillRect(Math.round(this.x)-1,Math.round(y)+1,3,1)}})},
+    /* add a foe in the middle of a fight (one called by another) */
+    addFoe(id){const d=NB.foes[id];if(!d||this.alive().length>=5)return null;const f={id,def:d,hp:d.hp,max:d.hp,st:{},flash:0,shake:0,dead:false,i:this.foes.length,x:0,y:0,ox:-60,oy:0,alpha:1};this.foes.push(f);this.tween(f,'ox',0,24,'out');return f},
+    /* someone of the party (the hero if not said) speaks a word at some foes: it flies to each of them; hit(foe) runs as it
+       lands, then done() */
+    speak(word,targets,hit,done,who){speakWord(this,word,targets,hit,done,who||this.actor||this.party[0])},
+    /* a foe strikes someone of the party (the hero if not said): it draws back, rushes in, lands the blow and returns;
+       dmg 0 with miss:true is a blow that does not land */
+    strike(f,dmg,done,who,miss){foeStrike(this,f,dmg,done,who||this.party[0],miss)},
     /* play a drawn effect (art/vfx/<name>/fx_<n>.png) over a point, or the engine's sparks if there is none */
     vfx(name,x,y,col){const set=name&&NB.art.set('vfx',name);if(set&&set.fx&&okIm(set.fx[0]))this.fx.push({t:0,n:set.fx.length*5,x,y,draw(c){const fr=set.fx[Math.min(set.fx.length-1,Math.floor(this.t/5))];if(okIm(fr)){const w=fr.im.naturalWidth*fr.k,h=fr.im.naturalHeight*fr.k;c.drawImage(fr.im,Math.round(this.x-w/2),Math.round(this.y-h/2),w,h)}}});
       else hitSparks(this,x,y,col||'#a8c8f8',14)}};
+  B.hero=B.party[0];
   if(!B.rules)throw new Error('Nodnarb: no battle rules "'+(opts.rules||NB.cfg.rules)+'"');
   for(const k in held)held[k]=0;
   /* the way in: the map is caught as a picture and spun away, as the world is pulled into the fight */
@@ -1241,29 +1252,42 @@ function startBattle(party,opts){
   NB.emit('battleStart',B);
   const go=()=>B.rules.intro?B.rules.intro(B,playerTurn):playerTurn();
   B.wait(34+30,go)}
-function playerTurn(){if(battleEnd())return;B.turn++;B.phase='player';B.rules.playerTurn(B,()=>B.settle(14,foesTurn))}
+function playerTurn(){if(battleEnd())return;B.turn++;B.phase='player';B.rules.playerTurn(B,()=>B.settle(14,()=>stagCheck(foesTurn)))}
 function foesTurn(){
   if(battleEnd())return;B.phase='foes';const q=B.alive();
-  const next=()=>{if(battleEnd())return;const f=q.shift();if(!f)return B.wait(10,playerTurn);if(f.dead)return next();
+  const next=()=>{if(battleEnd())return;const f=q.shift();if(!f)return B.wait(10,playerTurn);if(f.dead||f.stag)return next();
     if(f.st.sleep>0){f.st.sleep--;return B.wait(26,next)}
     if(B.rules.foeTurn)B.rules.foeTurn(B,f,()=>B.settle(12,next));else foeAttack(f,()=>B.settle(12,next))};
   next()}
 function foeAttack(f,done){let a=f.def.atk||3;if(f.st.weak>0){f.st.weak--;a=Math.ceil(a/2)}
-  B.strike(f,Math.max(1,a+rnd(2)-NB.stat.def()-(B.guard?2:0)),done)}
+  const up=B.up(),m=up[rnd(up.length)];B.strike(f,Math.max(1,a+rnd(2)-m.def),done,m)}
+/* a boss that has a question (foe.quiz:'pool', NB.addQuiz) does not fall when its strength runs out: it staggers, time
+   stops, and one review question decides it. Right: it falls. Wrong: it straightens and regains 30% (the games' rule). */
+NB.quizzes={};NB.addQuiz=(pool,list)=>{NB.quizzes[pool]=(NB.quizzes[pool]||[]).concat(list)};
+function stagCheck(next){const f=B&&B.foes.find(x=>x.stag&&!x.dead);if(!f||B.over)return next();
+  const pool=NB.quizzes[f.def.quiz],Q=pool[rnd(pool.length)],name=f.def.m||G(f.def),li=Math.max(0,NB.cfg.langs.indexOf(S.gloss||LANG));
+  const txt=o=>Array.isArray(o)?(o[li]||o[0]):o;
+  say([TL('quizIntro',name),TL('quizAsk')],()=>{
+    const opts=Q.o.map((o,i)=>({m:txt(o),v:i}));for(let a=opts.length-1;a>0;a--){const b=rnd(a+1);[opts[a],opts[b]]=[opts[b],opts[a]]}
+    choose(L('','«'+Q.m+'»',...NB.cfg.langs.map(l=>Q[l]||'')),opts,v=>{NB.emit('quizAnswered',Q,v===Q.a);
+      if(v===Q.a){sfx('lvl');B.quake=12;f.quizOK=true;f.stag=false;foeDefeat(B,f);say([TL('quizRight',name)],()=>B.settle(6,next))}
+      else{sfx('bad');f.stag=false;const rg=Math.max(4,Math.round(f.max*.3));f.hp=Math.min(f.max,rg);B.float(f.x,f.y-(f.def.size||28),'+'+rg,'#a0f0b8');
+        say([TL('quizWrong',name,rg,txt(Q.o[Q.a]))],next)}},false,true)})}
 function battleEnd(){
   if(!B||B.over)return true;
-  if(S.hp<=0){B.over=true;B.hero.pose='hurt';B.hero.poseT=9999;B.tween(B.hero,'alpha',.35,40,'io');B.wait(50,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
+  if(!B.up().length){B.over=true;B.wait(50,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
   if(!B.alive().length){B.over=true;B.settle(20,()=>{
       let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;gold+=f.def.gold||0}
-      S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');B.hero.pose='win';B.hero.poseT=9999;
+      S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');for(const m of B.up()){m.pose='win';m.poseT=99999}
+      for(const m of B.party)if(m.hp<=0&&!m.hero){m.hp=1}   // a companion who fell gets back up after a win
       for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
       const lines=[TL('win',xp,gold,NB.cfg.currency.m||G(NB.cfg.currency))];if(up)lines.push(TL('lvl',S.lvl));
       if(B.rules.won){const more=B.rules.won(B);if(more)lines.push(...more)}
       B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
   return false}
-function runAway(){B.over=true;sfx('door');B.hero.flip=true;B.tween(B.hero,'ox',LW,26,'in');B.wait(28,()=>say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120}))}
+function runAway(){B.over=true;sfx('door');for(const m of B.party){m.flip=true;B.tween(m,'ox',LW,26,'in')}B.wait(28,()=>say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120}))}
 function endBattle(){const s=B.prevSong;B=null;mode='map';fade=1;$('mbtn').style.display='block';menu.style.display='none';if(M&&M.song)playSong(M.song);else if(s)playSong(s)}
-function defeat(){S.hp=NB.stat.maxHP();loadMap(S.save.map,S.save.x,S.save.y);persist();say(TL('wake'))}
+function defeat(){S.hp=NB.stat.maxHP();for(const q of S.party||[])q.hp=(NB.members[q.id]||{}).max||q.hp;loadMap(S.save.map,S.save.x,S.save.y);persist();say(TL('wake'))}
 
 const EASE={io:x=>x*x*(3-2*x),out:x=>1-(1-x)*(1-x),'in':x=>x*x,lin:x=>x};
 function updateBattle(){
@@ -1271,7 +1295,7 @@ function updateBattle(){
   for(let i=B.timers.length-1;i>=0;i--)if(B.timers[i][0]<=B.t){const cb=B.timers[i][1];B.timers.splice(i,1);cb();if(!B)return}
   for(let i=B.tw.length-1;i>=0;i--){const w=B.tw[i];w.t++;const x=Math.min(1,w.t/w.n);w.o[w.k]=w.a+(w.b-w.a)*EASE[w.ease](x);if(x>=1){B.tw.splice(i,1);if(w.cb){w.cb();if(!B)return}}}
   for(const f of B.foes){if(f.flash>0)f.flash--;if(f.shake>0)f.shake--;if(f.frags)stepFrags(f)}
-  const h=B.hero;if(h.flash>0)h.flash--;if(h.poseT>0&&--h.poseT===0)h.pose='idle';
+  for(const h of B.party){if(h.flash>0)h.flash--;if(h.poseT>0&&--h.poseT===0)h.pose='idle'}
   if(B.quake>0)B.quake--;
   for(const e of B.fx){e.t++;if(e.step)e.step()}B.fx=B.fx.filter(e=>e.t<e.n);
   for(const fl of B.floats){fl.t++;fl.x+=fl.vx;fl.y+=fl.vy;fl.vy=Math.min(1.2,fl.vy+.16)}B.floats=B.floats.filter(fl=>fl.t<46)}
@@ -1288,7 +1312,7 @@ function drawBattle(c){
     else c.drawImage(battleBackdrop(gy),0,0)}
   /* stage positions: foes on the left, the hero on the right */
   B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+8+(i%3)*7+Math.floor(i/3)*14+(i%2?5:0)});
-  B.hx=Math.round(LW*.8);B.hy=gy+18;
+  B.party.forEach((m,i)=>{m.x=Math.round(LW*.8)+[0,18,10,26][i%4];m.y=gy+18+[0,-14,15,2][i%4]});B.hx=B.party[0].x;B.hy=B.party[0].y;
   const order=B.foes.slice().sort((a,b)=>a.y-b.y);
   for(const f of order){const sz=f.def.size||28;
     if(f.frags){drawFrags(c,f);continue}
@@ -1302,12 +1326,12 @@ function drawBattle(c){
     if(!f.dead){const w=28,hp=f.hp/f.max;c.fillStyle='#000';c.fillRect(f.x-w/2-1,f.y+6,w+2,4);c.fillStyle='#4a2030';c.fillRect(f.x-w/2,f.y+7,w,2);c.fillStyle=hp>.5?'#58d868':hp>.25?'#f8d848':'#e83848';c.fillRect(f.x-w/2,f.y+7,Math.round(w*hp),2);
       if(f.st.weak>0){c.fillStyle='#a8c8f8';c.fillRect(f.x+w/2+3,f.y+6,3,1);c.fillRect(f.x+w/2+4,f.y+7,1,3);c.fillRect(f.x+w/2+3,f.y+8,3,1);c.fillRect(f.x+w/2+4,f.y+10,1,1)}
       if(B.target===f&&frame%20<12){c.fillStyle='#ffe48a';c.fillRect(f.x-2,f.y-sz-12+bob,4,4);c.fillRect(f.x-1,f.y-sz-8+bob,2,2)}}}
-  drawBattleHero(c);
+  for(const m of B.party.slice().sort((a,b)=>a.y-b.y))drawBattleActor(c,m);
   for(const e of B.fx)if(e.t>=0)e.draw(c);
   c.font='bold 8px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='alphabetic';
   /* names: repeats of the same foe share one label with ×2/×3, as in the games */
   const seen={};for(const f of B.alive()){(seen[f.id]=seen[f.id]||[]).push(f)}
-  let ly=12;for(const id in seen){const l=seen[id],nm=(l[0].def.m||G(l[0].def))+(l.length>1?' ×'+l.length:'');c.fillStyle='#000';c.fillText(nm,LW*.3+1,ly+1);c.fillStyle='#fff';c.fillText(nm,LW*.3,ly);ly+=10}
+  let ly=12;for(const id in seen){const l=seen[id],nm=(l[0].def.m||G(l[0].def))+(l.length>1?' ×'+l.length:'');c.fillStyle='#000';c.fillText(nm,LW*.5+1,ly+1);c.fillStyle='#fff';c.fillText(nm,LW*.5,ly);ly+=10}
   c.font='bold 9px ui-monospace,Menlo,monospace';
   for(const fl of B.floats){c.globalAlpha=fl.t>32?(46-fl.t)/14:1;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1]]){c.fillStyle='#000';c.fillText(fl.txt,fl.x+dx,fl.y+dy)}c.fillStyle=fl.col;c.fillText(fl.txt,fl.x,fl.y)}
   c.globalAlpha=1;c.textAlign='left';
@@ -1318,17 +1342,31 @@ function drawBattle(c){
 /* the hero on the stage. With four drawn battle frames they are the poses ready, speaking, victory, hurt (the
    order the games' sheets use); with fewer, or none, the first frame or the engine's own figure stands in. */
 const POSE={idle:0,cast:1,win:2,hurt:3};
-function drawBattleHero(c){
-  const h=B.hero,hd=NB.cfg.heroes[S.hero],set=hd.pic&&NB.art.set('people',hd.pic),x=B.hx+h.ox,y=B.hy+h.oy;
-  if(h.flash>0&&h.flash%4<2&&h.pose!=='win')return;
-  const breathe=h.pose==='idle'&&Math.floor(B.t/26)%2?1:0;
-  c.save();c.globalAlpha=h.alpha;ell(c,x,B.hy,13,3.6,'rgba(0,10,20,.32)');
-  const fr=set&&set.battle&&(set.battle.length>=4?set.battle[POSE[h.pose]]:set.battle[0]);
-  if(okIm(fr)){const hop=h.pose==='win'?-Math.abs(Math.round(Math.sin(B.t/7)*4)):0;drawFrame(c,fr,!!h.flip,x,y+1+breathe+hop)}
-  else{const he={look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:h.flip?'right':'left',moving:h.pose==='win',ghost:1};c.translate(x+(h.pose==='cast'?-3:0),y+breathe);c.scale(2,2);drawActor(c,he,-8,-16)}
-  c.restore()}
+function drawBattleActor(c,h){
+  const set=h.pic&&NB.art.set('people',h.pic),x=h.x+h.ox,y=h.y+h.oy;
+  if(!(h.flash>0&&h.flash%4<2&&h.pose!=='win')){
+    const breathe=h.pose==='idle'&&Math.floor((B.t+h.i*9)/26)%2?1:0;
+    c.save();c.globalAlpha=h.alpha;ell(c,x,h.y,13,3.6,'rgba(0,10,20,.32)');
+    const fr=set&&set.battle&&(set.battle.length>=4?set.battle[POSE[h.pose]]:set.battle[0]);
+    if(okIm(fr)){const hop=h.pose==='win'?-Math.abs(Math.round(Math.sin((B.t+h.i*5)/7)*4)):0;drawFrame(c,fr,!!h.flip,x,y+1+breathe+hop)}
+    else{const he={look:h.look,sheet:h.sheet,pic:h.pic,dir:h.flip?'right':'left',moving:h.pose==='win',ghost:1};c.translate(x+(h.pose==='cast'?-3:0),y+breathe);c.scale(2,2);drawActor(c,he,-8,-16)}
+    c.restore()}
+  if(B.actor===h&&B.phase==='player'&&frame%24<16){c.fillStyle='#ffe48a';c.fillRect(x-2,y-64,5,3);c.fillRect(x-1,y-61,3,2);c.fillRect(x,y-59,1,1)}   // whose turn it is
+  if(B.party.length>1){const w=26,hp=Math.max(0,h.hp)/h.max;   // with companions, everyone's strength is shown at their feet
+    c.fillStyle='#000';c.fillRect(h.x-w/2-1,h.y+5,w+2,4);c.fillStyle='#4a2030';c.fillRect(h.x-w/2,h.y+6,w,2);c.fillStyle=hp>.5?'#58d868':hp>.25?'#f8d848':'#e83848';c.fillRect(h.x-w/2,h.y+6,Math.round(w*hp),2)}}
+/* the hero's side on the stage: the hero first, then the companions travelling with them (S.party) */
+NB.members={};NB.addMembers=o=>Object.assign(NB.members,o);
+function joinParty(id){S.party=S.party||[];if(!NB.members[id]||S.party.some(q=>q.id===id))return;S.party.push({id,hp:NB.members[id].max||16});persist();NB.emit('joined',id)}
+function leaveParty(id){S.party=(S.party||[]).filter(q=>q.id!==id);persist()}
+function battleParty(){const hd=NB.cfg.heroes[S.hero],base={pose:'idle',poseT:0,ox:0,oy:0,flash:0,alpha:1,x:0,y:0};
+  /* strength is read from and written to the saved game, so what happens in the fight stays after it */
+  const list=[{...base,i:0,hero:true,id:S.hero,name:S.name,pic:hd.pic,look:hd.look,sheet:hd.sheet,get hp(){return S.hp},set hp(v){S.hp=v},get max(){return NB.stat.maxHP()},get atk(){return NB.stat.atk()},get def(){return NB.stat.def()},get roots(){return S.roots}}];
+  (S.party||[]).forEach((q,k)=>{const d=NB.members[q.id];if(!d)return;
+    list.push({...base,i:k+1,id:q.id,name:d.name,pic:d.pic,look:d.look,sheet:d.sheet,get hp(){return q.hp},set hp(v){q.hp=v},max:d.max||16,
+      get atk(){return (d.atk||3)+Math.floor(S.lvl/2)},get def(){return d.def||0},roots:d.roots||[],alpha:q.hp>0?1:.4,pose:q.hp>0?'idle':'hurt',poseT:q.hp>0?0:99999})});
+  return list}
 function drawFoe(c,f,x,y,flip){
-  const d=f.def,sz=d.size||28,white=f.flash>0&&f.flash%4<2;
+  const d=f.def,sz=d.size||28,white=(f.flash>0&&f.flash%4<2)||(f.stag&&B.t%10<4);if(f.stag)x+=B.t%4<2?1:-1;
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   const set=d.pic&&NB.art.set('foes',d.pic);
   if(set&&set.battle){let fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
@@ -1385,8 +1423,8 @@ function hitSparks(B,x,y,col,n){const ps=[];for(let i=0;i<n;i++){const a=Math.ra
 function wordText(c,word,x,y,a,col){c.font='bold 10px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='middle';c.globalAlpha=a;
   c.fillStyle='#1a1030';for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1]])c.fillText(word,x+dx,y+dy);c.fillStyle=col;c.fillText(word,x,y);c.globalAlpha=1;c.textAlign='left';c.textBaseline='alphabetic'}
 /* the spoken word in the air: it leaves the hero's hand and arcs to each foe it is said to */
-function speakWord(B,word,targets,hit,done){
-  const h=B.hero;h.pose='cast';h.poseT=34;sfx('cast');const x0=B.hx-20,y0=B.hy-34;let last=0;
+function speakWord(B,word,targets,hit,done,h){
+  h.pose='cast';h.poseT=34;sfx('cast');const x0=h.x-20,y0=h.y-34;let last=0;
   const fly=(x1,y1,n,i,land)=>{B.fx.push({t:-i*4,n,hold:1,
     draw(c){const k=EASE.io(this.t/this.n),x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-Math.sin(k*Math.PI)*18;
       for(let q=3;q>0;q--){const kq=Math.max(0,k-q*.05),xq=x0+(x1-x0)*kq,yq=y0+(y1-y0)*kq-Math.sin(kq*Math.PI)*18;wordText(c,word,Math.round(xq),Math.round(yq),.16*(4-q)/3,'#a8c8f8')}
@@ -1394,17 +1432,19 @@ function speakWord(B,word,targets,hit,done){
     step(){if(this.t===this.n-1)land()}})};
   if(targets.length){targets.forEach((f,i)=>{const n=22;last=Math.max(last,n+i*4);fly(f.x,f.y-(f.def.size||28)/2,n,i,()=>hit(f))});B.wait(last+2,done)}
   else{   // a word that fits no one: it reaches the middle of the stage, loses its light and falls apart
-    const fs=B.alive(),x1=fs.reduce((a,f)=>a+f.x,0)/Math.max(1,fs.length)+18,y1=B.hy-40;
+    const fs=B.alive(),x1=fs.reduce((a,f)=>a+f.x,0)/Math.max(1,fs.length)+18,y1=h.y-40;
     fly(x1,y1,22,0,()=>{sfx('bad');const cs=[...word].map((ch,i)=>({ch,x:x1+(i-word.length/2)*6,y:y1,vx:(Math.random()-.5)*1.4,vy:-Math.random()*1.5,a:0,va:(Math.random()-.5)*.3}));
       B.fx.push({t:0,n:44,hold:1,draw(c){c.font='bold 10px ui-monospace,Menlo,monospace';c.globalAlpha=1-this.t/this.n;for(const q of cs){c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.a);c.fillStyle='#1a1030';c.fillText(q.ch,1,1);c.fillStyle='#9a9ab0';c.fillText(q.ch,0,0);c.restore()}c.globalAlpha=1},
-        step(){for(const q of cs){q.x+=q.vx;q.y+=q.vy;q.vy+=.18;q.a+=q.va;if(q.y>B.hy+4){q.y=B.hy+4;q.vy*=-.3;q.vx*=.6}}}})});
+        step(){for(const q of cs){q.x+=q.vx;q.y+=q.vy;q.vy+=.18;q.a+=q.va;if(q.y>h.y+4){q.y=h.y+4;q.vy*=-.3;q.vx*=.6}}}})});
     B.wait(22+46,done)}}
 /* a foe draws back, rushes at the hero, lands its blow and returns to its place */
-function foeStrike(B,f,dmg,done){
-  const reach=B.hx-26-f.x,up=f.def.fly?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
-  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,6,'in')});
-    B.tween(f,'ox',reach,12,'in',()=>{if(off())return done&&done();B.hitHero(dmg);
-      B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(B.hx-18+k*6,B.hy-44+k*8);c.lineTo(B.hx+6-k*4,B.hy-10-k*6);c.stroke();c.lineWidth=1}});
+function foeStrike(B,f,dmg,done,m,miss){
+  const reach=m.x-26-f.x,up=f.def.fly&&!(f.st.down>0)?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
+  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
+    B.tween(f,'ox',miss?reach-22:reach,12,'in',()=>{if(off())return done&&done();
+      if(miss){B.float(m.x,m.y-48,'…','#a8c8f8');sfx('move')}
+      else{B.hitMember(m,dmg);
+        B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(m.x-18+k*6,m.y-44+k*8);c.lineTo(m.x+6-k*4,m.y-10-k*6);c.stroke();c.lineWidth=1}})}
       B.wait(6,()=>{if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
 /* the foe's picture as it stands on the stage, on a canvas (for breaking it apart) */
 function foeImage(f){const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic),fr=set&&set.battle&&set.battle[0];
@@ -1450,50 +1490,165 @@ function whiteCanvas(cv2){let w=WCV.get(cv2);if(!w){const [a,g]=mk(cv2.width,cv2
 
 /* ============================================================
    NODNARB · rules "verbs"
-   The battle system the trilogy shares: a command is a verb root plus an ending, and the ending must agree with
-   how many foes it is spoken to. The language is not in the engine: the pack gives its roots (NB.addRoots) and,
-   in cfg.verbs, its endings and how a root and an ending join:
-     cfg.verbs={ endings:[{m:'-x',n:1,es:'a uno',en:'to one'},{m:'-y',n:2,...},{m:'-z',n:3,...}],   n:3 means "three or more"
-                 form:(root,ending)=>'the spoken command' }
-   A root: {m:'root-',es,en,pow:1}  pow multiplies the damage; fx:'sleep'|'weak' with turns:N adds a state;
-   vfx:'name' plays the drawn effect art/vfx/<name>/ over each foe (default: the root's own id); color tints the
-   engine's sparks when there is no drawn effect.
-   The player knows the roots in S.roots. A wrong ending for the number of foes loses the turn.
+   The battle system the trilogy shares, as data. A command is a verb root, said to one foe or to all of them
+   together, with an ending that must agree with how many are spoken to. The language is the pack's:
+
+   cfg.verbs = {
+     endings:[{m:'-nge',n:1,es:'a uno',en:'to one'},{m:'-mu',n:2,...},{m:'-mün',n:3,...}],     n:3 is "three or more"
+     form:(root,ending,neg)=>'the spoken command',
+     neg:{m:'-kil-'},              how the negative is shown in the menu (roots with a neg use it)
+     all:{m:'Kom',es:'todos juntos',en:'all together'},     the choice "speak to all of them"
+     again:{m:'Ka rupa',es:'otra vez',en:'once more'},      repeat the last command
+     variety:2,                    a word not said in the last two turns adds this much to a blow
+     spMax:3 }                     how much newen (points for special words) can be held; one is earned per command
+
+   A root (NB.addRoots):
+     {m:'amutu-',es,en,            the root and its meaning
+      g:{es:[one,two,many],en:[...]},  ng:{...}     what the command says, and its negative (shown as it is spoken)
+      pow:1,                       a blow: this many times the speaker's strength (roots with pow are marked ★)
+      fx:'sleep'|'weak'|'stun'|'near'|'back'|'down'|'break'|'flee'|'dot', turns:N        what it does to the foe:
+          sleep  it sleeps N turns (a blow wakes it)        weak   its blows are halved for N turns
+          stun   it loses N turns                           near   it comes close: the next blow on it is half again as strong
+          back   it steps back: its next blow misses        down   a flier comes down for N turns
+          break  armour breaks for the rest of the fight    flee   it may run away (no reward); likelier when hurt
+          dot    it is hurt a little at each of its turns for N turns
+      neg:{fx:'hold',...},         the negative command is its own word in the menu with its own effect
+          hold   it does not attack this turn (a boss only hits half as hard)
+      imp:1, form:neg=>'...', cool:3,     an impersonal command (the games' weather words): no ending, it falls on
+                                          all of them, and cannot be said again for 'cool' turns
+      vfx:'name', color:'#...'}    the drawn effect (art/vfx/<name>/, default the root's id), or the sparks' colour
+
+   A foe (NB.addFoes) may have: fly:1 (blows do not reach it until it is brought down), armor:1 (blows do a third
+   until it is broken), boss:1 (does not sleep, lose turns or flee), block:.2 (chance to block a blow),
+   quiz:'pool' (the question that finishes it), and moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.8,tell:[lines]},
+   {w:1,kind:'heal',n:8},{w:1,kind:'call',who:'id'}].
+
+   Special words cost newen: NB.addSpecials({id:{m,es,en,cost:2, heal:8 | all:1.5 | one:3 | twice:1 | run(B,actor,done)}}).
+   The player knows the ones in S.specials. With companions (S.party), each speaks in turn with their own roots.
    ============================================================ */
+NB.specials={};NB.addSpecials=o=>Object.assign(NB.specials,o);
+const VB={
+  label(f){const same=B.alive().filter(x=>x.id===f.id);return (f.def.m||G(f.def))+(same.length>1?' '+(same.indexOf(f)+1):'')},
+  endFor(n){const E=NB.cfg.verbs.endings;let i=E.findIndex(e=>e.n===n);if(i<0)i=E.findIndex(e=>e.n>=3);return i},
+  gl(root,neg,ei){const g=neg?root.ng:root.g,o={who:'',m:''};for(const l of NB.cfg.langs)o[l]=g&&g[l]?(g[l][ei]||g[l][0]):(root[l]||'');return o},
+  note(f,txt,col){B.float(f.x,f.y-(f.def.size||28)-6,txt,col||'#a8c8f8')},
+  /* what one command does to one foe as the word lands */
+  land(actor,root,neg,f,coll,bonus){
+    const sz=f.def.size||28,E=neg?(root.neg||{}):root,boss=!!f.def.boss;
+    B.vfx(E.vfx||root.vfx||root.id,f.x,f.y-sz/2,E.color||root.color);
+    const pw=E.pow||0;
+    if(pw>0){
+      if(f.def.fly&&!(f.st.down>0)){VB.note(f,'↑');B.tip='bFly';sfx('move');return}
+      if(f.def.block&&!f.stag&&Math.random()<f.def.block&&!(f.st.sleep>0)){VB.note(f,'■','#ffe48a');sfx('block');B.tip='bBlocked';return}
+      let d=Math.max(1,actor.atk*pw*(.85+Math.random()*.3)-(f.st.broken?0:(f.def.def||0)));
+      if(f.def.armor&&!f.st.broken){d*=.34;B.tip='bArmor'}
+      if(coll)d*=.8;d+=bonus;
+      if(f.st.near>0){d*=1.5;f.st.near=0}
+      if(f.st.sleep>0)f.st.sleep=0;
+      B.hitFoe(f,d)}
+    const fx=E.fx,n=E.turns||2;
+    if(!fx||f.dead){if(!pw&&!fx)f.flash=8;return}
+    if((fx==='sleep'||fx==='stun'||fx==='flee')&&boss){VB.note(f,'✕','#ff9a8a');B.tip='bImmune';sfx('bad');return}
+    if(fx==='sleep'){f.st.sleep=n;sfx('sleep')}
+    else if(fx==='weak'){f.st.weak=n;VB.note(f,'↓')}
+    else if(fx==='stun'){f.st.stun=n;VB.note(f,'✶','#ffe48a');B.tween(f,'oy',4,6,'out')}
+    else if(fx==='near'){f.st.near=1;VB.note(f,'››','#ffe48a');B.tween(f,'ox',18,10,'out',()=>{f.home=18})}
+    else if(fx==='back'){f.st.back=1;VB.note(f,'‹‹');B.tween(f,'ox',-12,10,'out',()=>B.tween(f,'ox',0,14,'io'))}
+    else if(fx==='down'){if(f.def.fly){f.st.down=n;VB.note(f,'▼','#ffe48a')}}
+    else if(fx==='break'){if(!f.st.broken){f.st.broken=1;VB.note(f,'✕','#ffe48a');B.quake=8;sfx('shatter')}}
+    else if(fx==='hold'){f.st.held=1;VB.note(f,'■')}
+    else if(fx==='dot'){f.st.dot={n,d:Math.max(1,Math.round(actor.atk*.4))};VB.note(f,'●','#b8e06a')}
+    else if(fx==='flee'){if(Math.random()<.3+.6*(1-f.hp/f.max)){f.fled=true;f.hp=0;foeDefeat(B,f)}else{VB.note(f,'✕','#ff9a8a');sfx('bad')}}
+    if(E.fn)E.fn(B,f,actor)}
+};
 NB.rules('verbs',{
   playerTurn(B,done){
-    const V=NB.cfg.verbs,again=()=>this.playerTurn(B,done);B.guard=false;B.target=null;
-    const top=S.roots.map(id=>{const r=NB.roots[id];return{m:r.m,g:G(r),v:['root',id],hideG:true}});
-    const hasItems=Object.keys(S.items).some(k=>S.items[k]>0&&NB.items[k]&&(NB.items[k].heal||NB.items[k].use));
+    const order=B.up();let k=0;
+    const next=()=>{if(battleEnd())return;const a=order[k++];if(!a){B.actor=null;return done()}
+      if(a.hp<=0)return next();B.actor=a;this.command(B,a,()=>B.settle(8,()=>stagCheck(()=>{if(B.tip){const t=B.tip;B.tip=null;B.seenTip=B.seenTip||{};if(!B.seenTip[t]){B.seenTip[t]=1;return say([TL(t)],next)}}next()})))};
+    next()},
+  /* one member's command: root -> who (one of them, or all) -> ending */
+  command(B,actor,done){
+    const V=NB.cfg.verbs,E=V.endings,again=()=>this.command(B,actor,done);B.target=null;
+    for(const k in B.cool||{})if(B.cool[k]<=0)delete B.cool[k];
+    const top=[];
+    for(const id of actor.roots){const r=NB.roots[id];if(!r)continue;r.id=id;const cd=B.cool&&B.cool[id];
+      top.push({m:(r.pow?'★ ':'')+r.m,g:cd?TX('bCool',cd):G(r),v:['root',id,0],dis:!!cd,hideG:true});
+      if(r.neg)top.push({m:(r.neg.pow?'★ ':'')+r.m.replace(/-$/,'')+(V.neg?V.neg.m.replace(/^-/,''):''),g:G(r.neg)||G(r),v:['root',id,1],hideG:true})}
+    const L0=B.last;if(L0&&L0.actor===actor.id&&V.again&&(L0.all?B.alive().length===L0.n:L0.f&&!L0.f.dead))top.unshift({m:V.again.m+' · '+L0.form,g:G(V.again),v:['again']});
+    const sp=(actor.hero?S.specials:[]).filter(id=>NB.specials[id]);
+    if(sp.length){const n=TL('bNewen');top.push({m:(n.m||G(n))+' '+'◆'.repeat(S.sp||0)+'◇'.repeat(Math.max(0,(V.spMax||3)-(S.sp||0))),g:n.m?G(n):'',v:['sp']})}
+    const hasItems=Object.keys(S.items).some(q=>S.items[q]>0&&NB.items[q]&&(NB.items[q].heal||NB.items[q].use));
     top.push({m:TX('bItems'),v:['items'],dis:!hasItems});
-    top.push({m:TX('bRun'),v:['run'],dis:!!B.opts.boss});
-    choose(TL('bPrompt'),top,pick=>{
+    if(actor===B.up()[0]&&!B.twice)top.push({m:TX('bRun'),v:['run'],dis:!!B.opts.boss});
+    const pr=TL('bPrompt');if(B.party.length>1)pr.who=actor.name;
+    choose(B.party.length>1?L('',actor.name,...NB.cfg.langs.map(l=>pr[l])):pr,top,pick=>{
       if(pick[0]==='run'){if(Math.random()<.7)return runAway();return say(TL('ranFail'),done)}
-      if(pick[0]==='items')return battleItems(B,done,again);
-      const root=NB.roots[pick[1]],alive=B.alive();
-      const ends=V.endings.map((e,i)=>({m:V.form(root,e),g:G(e),v:i,hideG:false}));
-      choose(L('',root.m,...NB.cfg.langs.map(l=>root[l])),ends,ei=>{
-        if(ei===null)return again();
-        const e=V.endings[ei],spoken=V.form(root,e);
-        const speak=targets=>{
-          B.target=null;
-          const fits=e.n>=3?alive.length>=3:alive.length>=e.n&&targets.length===e.n;
-          if(!fits)return B.speak(spoken,[],null,()=>say(TL('bMiss',spoken),done));   // the word falls apart in the air
-          B.speak(spoken,targets,f=>{   // as the word reaches each foe
-            const sz=f.def.size||28,pw=root.pow===undefined?1:root.pow;
-            B.vfx(root.vfx||pick[1],f.x,f.y-sz/2,root.color);
-            if(root.fx==='sleep')f.st.sleep=root.turns||2;else if(root.fx==='weak')f.st.weak=root.turns||2;
-            if(pw>0)B.hitFoe(f,Math.max(1,NB.stat.atk()*pw*(.85+Math.random()*.3)-(f.def.def||0))*(targets.length>1?.8:1));
-            else{f.flash=10;sfx(root.fx==='sleep'?'sleep':'block')}
-          },()=>{NB.emit('spoken',root,e,targets);done()})};
-        if(e.n===1&&alive.length>1){   // one foe among several: point at it
-          const opts=alive.map((f,i)=>({m:(f.def.m||G(f.def))+' '+(i+1),v:i}));
-          choose(L('',spoken,...NB.cfg.langs.map(l=>NB.strings.bWho[l])),opts,ti=>{if(ti===null){B.target=null;return again()}speak([alive[ti]])},true,false,(i)=>{B.target=alive[i]})}
-        else speak(e.n===1?[alive[0]]:alive.slice(0,e.n>=3?alive.length:e.n))},true,true)},false,false)}
+      if(pick[0]==='items')return battleItems(B,done,again,actor);
+      if(pick[0]==='sp')return this.special(B,actor,done,again);
+      if(pick[0]==='again'){const l=B.last;return this.resolve(B,actor,NB.roots[l.root],l.neg,l.all?B.alive():[l.f],l.all,l.ei,done)}
+      const root=NB.roots[pick[1]],neg=!!pick[2],alive=B.alive(),base=root.m.replace(/-$/,'')+(neg&&V.neg?V.neg.m.replace(/^-|-$/g,''):'');
+      if(root.imp)return this.resolve(B,actor,root,neg,alive,true,-1,done);
+      const ending=(targets,all)=>{
+        const who=all?TL('bHowMany'):TL('bOne',VB.label(targets[0]));let mh='';
+        if(B.hintEnd){B.hintEnd=0;const n=targets.length;mh=' ('+(all&&V.all?V.all.m+' · ':'')+n+' → '+E[VB.endFor(n)].m+')'}
+        choose(L('',base+'-___'+mh,...NB.cfg.langs.map(l=>who[l])),E.map((e,i)=>({m:e.m,g:S.hints===0?'':G(e),v:i})).concat([{m:'‹ '+TX('back'),v:'back'}]),ei=>{
+          if(ei===null||ei==='back'){B.target=null;return alive.length>1?target():again()}
+          this.resolve(B,actor,root,neg,targets,all,ei,done)},true,false)};
+      const target=()=>{
+        const opts=alive.map((f,i)=>({m:VB.label(f),v:i}));if(V.all)opts.push({m:V.all.m,g:G(V.all),v:'all'});
+        choose(L('',base+'-',...NB.cfg.langs.map(l=>NB.strings.bWho[l])),opts,ti=>{
+          if(ti===null){B.target=null;return again()}B.target=null;if(ti==='all')ending(alive,true);else{B.target=alive[ti];ending([alive[ti]],false)}},true,false,(i,o)=>{B.target=o&&o.v!=='all'?alive[o.v]:null})};
+      if(alive.length>1)target();else{B.target=alive[0];ending([alive[0]],false)}},false,false)},
+  /* say it: the ending has to fit; then the word flies and lands */
+  resolve(B,actor,root,neg,targets,all,ei,done){
+    const V=NB.cfg.verbs,E=V.endings,n=targets.length,need=root.imp?-1:VB.endFor(all?n:1);B.target=null;
+    const form=root.imp?(root.form?root.form(neg):root.m):V.form(root,E[ei],neg);
+    if(!root.imp&&ei!==need){B.hintEnd=1;NB.emit('answered','ending',false);
+      return B.speak(form,[],null,()=>say([all?TL('bWrongAll',n,E[need].m):TL('bWrongOne',VB.label(targets[0]),E[need].m)],done),actor)}
+    NB.emit('answered','ending',true);
+    const gl=VB.gl(root,neg,Math.max(0,ei));showBanner(form+'!',G(gl));
+    S.sp=Math.min(V.spMax||3,(S.sp||0)+1);
+    if(root.imp&&root.cool){B.cool=B.cool||{};B.cool[root.id]=root.cool+1}
+    const E2=neg?(root.neg||{}):root,fresh=(E2.pow||0)>0&&B.prev1!==root.id&&B.prev2!==root.id&&B.prev1!==undefined;
+    let bonus=fresh?(V.variety===undefined?2:V.variety):0;if(B.twice===1&&B.first&&B.first!==root.id&&E2.pow)bonus+=Math.round(actor.atk*.5);
+    B.prev2=B.prev1;B.prev1=root.id;B.first=B.first||root.id;
+    B.last={actor:actor.id,root:root.id,neg,all,ei,form,n,f:all?null:targets[0]};
+    if(fresh)B.float(actor.x,actor.y-62,'+'+(V.variety===undefined?2:V.variety),'#ffe48a');
+    B.speak(form,targets,f=>VB.land(actor,root,neg,f,all&&n>1,bonus),()=>{NB.emit('spoken',root,E[ei],targets,neg);
+      if(B.twice===2){B.twice=1;return B.settle(8,()=>stagCheck(()=>B.alive().length?this.command(B,actor,done):done()))}
+      B.twice=0;B.first=null;done()},actor)},
+  special(B,actor,done,back){
+    const V=NB.cfg.verbs,opts=S.specials.filter(id=>NB.specials[id]).map(id=>{const s=NB.specials[id];return{m:s.m+'  ·  '+s.cost,g:G(s),v:id,dis:(S.sp||0)<s.cost||(s.twice&&B.usedTwice)}});
+    choose(TL('bNewen'),opts,id=>{if(id===null)return back();const s=NB.specials[id];S.sp-=s.cost;showBanner(s.m,G(s));
+      if(s.run)return s.run(B,actor,done);
+      if(s.twice){B.twice=2;B.usedTwice=1;B.first=null;return this.command(B,actor,done)}
+      if(s.heal){actor.pose='cast';actor.poseT=30;for(const m of B.party)if(m.hp>0||s.revive)B.healMember(m,s.heal);return B.wait(30,done)}
+      const ts=s.all?B.alive():[B.alive()[0]],pw=s.all||s.one||1;
+      B.speak(s.m,ts,f=>{B.vfx(s.vfx||id,f.x,f.y-(f.def.size||28)/2,s.color);if(s.down&&f.def.fly)f.st.down=3;B.hitFoe(f,Math.max(1,actor.atk*pw-(f.def.def||0)))},done,actor)},true,true)},
+  /* a foe's turn: what was put on it first, then one of its moves */
+  foeTurn(B,f,done){
+    const st=f.st;
+    if(st.dot){B.hitFoe(f,st.dot.d);if(--st.dot.n<=0)st.dot=null;if(f.dead||f.stag)return B.wait(20,done)}
+    if(st.down>0)st.down--;
+    if(st.stun>0){st.stun--;VB.note(f,'✶','#ffe48a');return B.wait(24,()=>{if(!st.stun)B.tween(f,'oy',0,6,'out');done()})}
+    if(st.held&&!f.def.boss){st.held=0;VB.note(f,'■');return B.wait(24,done)}
+    const mv=f.def.moves||[{w:1,kind:'hit'}],tot=mv.reduce((a,m)=>a+(m.w||1),0);let r=Math.random()*tot,m=mv[0];for(const q of mv){if((r-=(q.w||1))<0){m=q;break}}
+    if(m.kind==='heal'&&f.hp<f.max*.7){const n=m.n||Math.round(f.max*.15);f.hp=Math.min(f.max,f.hp+n);B.float(f.x,f.y-(f.def.size||28),'+'+n,'#a0f0b8');sfx('heal');return B.wait(30,done)}
+    if(m.kind==='call'&&NB.foes[m.who]&&B.alive().length<4){sfx('enc');B.addFoe(m.who);return B.wait(34,done)}
+    let a=f.def.atk||3;if(st.weak>0){st.weak--;a=Math.ceil(a/2)}if(st.held){st.held=0;a=Math.ceil(a/2)}
+    const go=()=>{const up=B.up(),t=up[rnd(up.length)];
+      if(st.back){st.back=0;return B.strike(f,0,done,t,true)}
+      B.strike(f,Math.max(1,Math.round(a*(m.kind==='big'?(m.pow||1.8):1))+rnd(2)-t.def),done,t)};
+    if(m.kind==='big'&&m.tell)return say(m.tell,go);
+    go()}
 });
-function battleItems(B,done,back){
+function battleItems(B,done,back,actor){
   const opts=Object.keys(S.items).filter(k=>S.items[k]>0&&NB.items[k]&&(NB.items[k].heal||NB.items[k].use)).map(k=>({m:(NB.items[k].m||k)+' ×'+S.items[k],g:G(NB.items[k]),v:k}));
-  choose(TL('bItems'),opts,k=>{if(k===null)return back();useItem(k);B.wait(20,done)},true,true)}
+  choose(TL('bItems'),opts,k=>{if(k===null)return back();const it=NB.items[k];
+    if(it.heal&&B.party.length>1){   // with companions: who is it for?
+      return choose(L('',it.m||k,...NB.cfg.langs.map(l=>NB.strings.bWho[l])),B.party.map((m,i)=>({m:m.name,g:Math.max(0,m.hp)+'/'+m.max,v:i})),i=>{if(i===null)return back();S.items[k]--;B.healMember(B.party[i],it.heal);B.wait(20,done)},true,true)}
+    useItem(k);B.wait(20,done)},true,true)}
 function useItem(k){const it=NB.items[k];S.items[k]--;
   if(it.use)return it.use();
   if(it.heal){if(B)B.healHero(it.heal);else{S.hp=Math.min(NB.stat.maxHP(),S.hp+it.heal);sfx('heal')}}}
@@ -1563,7 +1718,20 @@ NB.text({
  ran:{es:'Lograste escapar.',en:'You got away.',pt:'Você conseguiu escapar.'},ranFail:{es:'¡No pudiste escapar!',en:'You could not get away!',pt:'Você não conseguiu escapar!'},
  bPrompt:{es:'¿Qué dices?',en:'What do you say?',pt:'O que você diz?'},bItems:{es:'Cosas',en:'Items',pt:'Coisas'},bRun:{es:'Huir',en:'Run',pt:'Fugir'},
  bWho:{es:'¿A quién?',en:'To whom?',pt:'A quem?'},
- bMiss:{es:'«{0}» no calza con cuántos son. No pasa nada.',en:'"{0}" does not fit how many they are. Nothing happens.',pt:'«{0}» não combina com quantos são. Nada acontece.'},
+ bHowMany:{es:'Les hablas a todos juntos. ¿Cuántos son?',en:'You are speaking to all of them together. How many are there?',pt:'Você fala com todos juntos. Quantos são?'},
+ bOne:{es:'Le hablas solo a {0}.',en:'You are speaking only to {0}.',pt:'Você fala só com {0}.'},
+ bWrongAll:{es:'Se miran confundidos. Les hablas a todos y son {0}: se usa {1}.',en:'They look at each other, confused. You are speaking to all of them and there are {0}: you use {1}.',pt:'Eles se olham confusos. Você fala com todos e são {0}: usa-se {1}.'},
+ bWrongOne:{es:'{0} no entiende. Le hablas a uno solo: se usa {1}.',en:'{0} does not understand. You are speaking to just one: you use {1}.',pt:'{0} não entende. Você fala com um só: usa-se {1}.'},
+ bFly:{es:'Vuela: tus golpes no lo alcanzan allá arriba. Primero dile que baje.',en:'It flies: your blows do not reach it up there. First tell it to come down.',pt:'Ele voa: seus golpes não o alcançam lá em cima. Primeiro diga-lhe que desça.'},
+ bArmor:{es:'Es duro como piedra: tus golpes casi no le hacen nada. Hay que quebrarlo primero.',en:'It is hard as stone: your blows barely touch it. It has to be broken first.',pt:'É duro como pedra: seus golpes quase não fazem nada. É preciso quebrá-lo primeiro.'},
+ bBlocked:{es:'Bloquea el golpe.',en:'It blocks the blow.',pt:'Ele bloqueia o golpe.'},
+ bImmune:{es:'Esa palabra no puede con uno tan fuerte.',en:'That word has no hold on one so strong.',pt:'Essa palavra não pode com alguém tão forte.'},
+ bCool:{es:'(descansa {0} turnos)',en:'(rests {0} turns)',pt:'(descansa {0} turnos)'},
+ bNewen:{es:'Poder',en:'Power',pt:'Poder'},
+ quizIntro:{es:'{0} se tambalea, a punto de caer... y el tiempo se detiene.',en:'{0} staggers, about to fall... and time stops.',pt:'{0} cambaleia, prestes a cair... e o tempo para.'},
+ quizAsk:{es:'Una pregunta. Si respondes bien, tu palabra será el golpe final.',en:'One question. Answer well, and your word will be the final blow.',pt:'Uma pergunta. Se responder bem, sua palavra será o golpe final.'},
+ quizRight:{es:'Respondes, y la palabra sale de ti como un golpe de luz. {0} cae.',en:'You answer, and the word leaves you like a blow of light. {0} falls.',pt:'Você responde, e a palavra sai de você como um golpe de luz. {0} cai.'},
+ quizWrong:{es:'La palabra se te escapa... El tiempo vuelve a correr y {0} se endereza, recuperando fuerzas (+{1}). La respuesta era: {2}.',en:'The word slips away... Time runs again and {0} straightens, recovering strength (+{1}). The answer was: {2}.',pt:'A palavra lhe escapa... O tempo volta a correr e {0} se endireita, recuperando forças (+{1}). A resposta era: {2}.'},
  pHead:{es:'Nivel {0}',en:'Level {0}',pt:'Nível {0}'},pItems:{es:'Cosas',en:'Items',pt:'Coisas'},pWords:{es:'Palabras',en:'Words',pt:'Palavras'},pStatus:{es:'Estado',en:'Status',pt:'Estado'},
  pSettings:{es:'Ajustes',en:'Settings',pt:'Ajustes'},pTitle:{es:'Volver al título',en:'Back to title',pt:'Voltar ao título'},pNoItems:{es:'No llevas nada.',en:'You carry nothing.',pt:'Você não leva nada.'},
  pStat:{es:'Nivel {0} · Vida {1}/{2} · Fuerza {3} · Defensa {4} · Experiencia {5}/{6}',en:'Level {0} · Health {1}/{2} · Strength {3} · Defense {4} · Experience {5}/{6}',pt:'Nível {0} · Vida {1}/{2} · Força {3} · Defesa {4} · Experiência {5}/{6}'},
@@ -1784,16 +1952,47 @@ NB.game({
   start:{map:'lof',x:10,y:6},
   titleSong:'intro',battleSong:'battle',bossSong:'boss',
   rules:'verbs',
-  /* how this game's language joins a root and an ending, and what each ending means (rules "verbs") */
-  verbs:{endings:[{m:'-nge',n:1,es:'le hablas a uno',en:'you speak to one'},{m:'-mu',n:2,es:'les hablas a dos',en:'you speak to two'},{m:'-mün',n:3,es:'les hablas a tres o más',en:'you speak to three or more'}],
-         form:(root,e)=>root.m.replace(/-$/,'')+e.m.replace(/^-/,'')},
+  /* how this game's language builds a command (rules "verbs"): endings by number, the negative -kil-, speaking to all */
+  verbs:{endings:[{m:'-nge',n:1,es:'a uno',en:'to one'},{m:'-mu',n:2,es:'a dos',en:'to two'},{m:'-mün',n:3,es:'a tres o más',en:'to three or more'}],
+         form:(root,e,neg)=>root.m.replace(/-$/,'')+(neg?'kil':'')+e.m.replace(/^-/,''),
+         neg:{m:'-kil-'},all:{m:'Kom',es:'todos juntos',en:'all together'},again:{m:'Ka rupa',es:'otra vez',en:'once more'},variety:2,spMax:3},
   newState:()=>({roots:['amutu'],items:{maki:2}})
 });
+/* the roots, their meanings and what each command says (g; ng for the negative) are Kewün Newen's (src/state.js) */
+const one3=(a,b,c)=>[a,b,c];
 NB.addRoots({
-  amutu:{m:'amutu-',es:'irse (de aquí)',en:'go away (from here)',pow:1},
-  umawtu:{m:'umawtu-',es:'dormir',en:'sleep',pow:0,fx:'sleep',turns:2},
-  'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',pow:.5,fx:'weak',turns:3}
+  amutu:{m:'amutu-',es:'irse (de aquí)',en:'go away (from here)',pow:1,
+    g:{es:one3('¡Vete!','¡Váyanse (ustedes dos)!','¡Váyanse (todos)!'),en:one3('Go away!','Go away, you two!','Go away, all of you!')}},
+  'küpa':{m:'küpa-',es:'venir',en:'come',fx:'near',
+    g:{es:one3('¡Ven!','¡Vengan (ustedes dos)!','¡Vengan (todos)!'),en:one3('Come!','Come, you two!','Come, all of you!')},
+    ng:{es:one3('¡No vengas!','¡No vengan (ustedes dos)!','¡No vengan (todos)!'),en:one3("Don't come!","Don't come, you two!","Don't come, all of you!")},
+    neg:{fx:'hold',es:'no venir: no te ataca este turno',en:'not come: it does not attack you this turn'}},
+  umawtu:{m:'umawtu-',es:'dormir',en:'sleep',fx:'sleep',turns:2,
+    g:{es:one3('¡Duerme!','¡Duerman (ustedes dos)!','¡Duerman (todos)!'),en:one3('Sleep!','Sleep, you two!','Sleep, all of you!')}},
+  nagtu:{m:'nagtu-',es:'bajar',en:'come down',fx:'down',turns:3,
+    g:{es:one3('¡Baja!','¡Bajen (ustedes dos)!','¡Bajen (todos)!'),en:one3('Come down!','Come down, you two!','Come down, all of you!')}},
+  'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',fx:'weak',turns:3,
+    g:{es:one3('¡Ten miedo!','¡Tengan miedo (ustedes dos)!','¡Tengan miedo (todos)!'),en:one3('Be afraid!','Be afraid, you two!','Be afraid, all of you!')}},
+  trafo:{m:'trafo-',es:'quebrarse, romperse',en:'break',pow:.65,fx:'break',
+    g:{es:one3('¡Quiébrate!','¡Quiébrense (ustedes dos)!','¡Quiébrense (todos)!'),en:one3('Break!','Break, you two!','Break, all of you!')}}
 });
+/* special words, paid with newen (one is earned with every command that fits); names and meanings from Kewün Newen */
+NB.addSpecials({
+  lawen:{m:'Lawentun',cost:2,es:'Sanar: +8 de vida a todos',en:'Heal: +8 health to everyone',heal:8},
+  epu:{m:'Epu dungun',cost:3,es:'Dos órdenes en un turno (1 vez por pelea)',en:'Two commands in one turn (once per fight)',twice:1}
+});
+/* a companion: she fights at the hero's side with her own words */
+NB.addMembers({
+  kuku:{name:'Kuku',pic:'kuku',look:{t:'F',fixedSkin:1,h:'#c8c8d0',H:'#f4f4fa',s:'#d09868',S:'#a87048',c:'#4a2a5a',C:'#2e1a3a',r:'#c03030'},max:16,atk:3,def:1,roots:['umawtu','llüka']}
+});
+/* the question that finishes a boss: five of Kewün Newen's (NGENQ) */
+NB.addQuiz('ngen',[
+  {m:'Amun.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:0},
+  {m:'Amuimi.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:1},
+  {m:'Umawtuy.',es:'¿Quién durmió?',en:'Who slept?',o:['iñche','eymi','fey'],a:2},
+  {m:'Amuan.',es:'¿Qué dice?',en:'What does it say?',o:[['voy a ir','I will go'],['fui','I went'],['suelo ir','I usually go']],a:0},
+  {m:'Amuken.',es:'¿Qué dice?',en:'What does it say?',o:[['suelo ir','I usually go'],['voy a ir','I will go'],['no fui','I did not go']],a:0}
+]);
 NB.addItems({
   maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8,p:5},
   kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16,p:10}
@@ -1813,6 +2012,7 @@ NB.text({
   shopNo:{m:'Ngillalayafiñ',es:'No lo voy a comprar (volver)',en:'I will not buy it (back)'},
   warpAsk:{m:'Chew amuaimi?',es:'¿A dónde vas?',en:'Where will you go?'},
   warpStay:{m:'Mülekayan faw',es:'Quedarme aquí',en:'Stay here'},
+  bNewen:{m:'Newen',es:'Palabras de poder',en:'Words of power'},
   pBook:{m:'Chillka',es:'Tu libro de palabras',en:'Your book of words'},
   bookHead:{m:'Chillka',es:'Tu libro de palabras. ¿Qué quieres consultar?',en:'Your book of words. What do you want to look up?'}
 });
@@ -1849,8 +2049,10 @@ NB.addWarps([
 /* pic: the drawn battle frames in art/foes/<pic>/ ; size: how tall the foe stands in battle, in game pixels */
 NB.addFoes({
   kolokolo:{m:'kolokolo',pic:'kolokolo',hp:12,atk:3,def:0,xp:6,gold:3,color:'#b8742a',size:42},
-  kura:{m:'kura wekufü',pic:'kura',hp:18,atk:4,def:1,xp:9,gold:6,color:'#6a6a76',size:44},
-  futrakura:{m:'fütra kura wekufü',pic:'kura',hp:40,atk:6,def:1,xp:40,gold:30,color:'#6a6a76',size:68}
+  chonchon:{m:'choñchoñ',pic:'chonchon',hp:9,atk:3,def:0,xp:5,gold:4,color:'#5a4a6a',size:40,fly:1},               // it flies: nagtu- first
+  kura:{m:'kura wekufü',pic:'kura',hp:16,atk:4,def:1,xp:9,gold:6,color:'#6a6a76',size:44,armor:1},                  // stone: trafo- first
+  futrakura:{m:'fütra kura wekufü',pic:'kura',hp:40,atk:5,def:1,xp:40,gold:30,color:'#6a6a76',size:68,armor:1,boss:1,quiz:'ngen',
+    moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.7,tell:[N('La piedra levanta los dos puños...','The stone raises both fists...')]},{w:1,kind:'call',who:'kolokolo'}]}
 });
 /* a picture from art/: a walking sheet (4 rows: down, left, right, up; 4 steps each) */
 NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,scale:.5});   // drawn at 2x detail, shown at half size
@@ -1914,7 +2116,7 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',sky:'lafken'
  signs:{'3,7':[N('Este es el juego de prueba de Nodnarb. Al este está el camino; al final del camino, una cueva.','This is the Nodnarb test game. The road is to the east; at the end of the road, a cave.')]},
  chests:{'19,8':{item:'kofke',n:1}},
  npcs:[
-  {x:6,y:6,name:'Kuku',pic:'kuku',look:KUKU,
+  {x:6,y:6,name:'Kuku',pic:'kuku',look:KUKU,show:()=>!flag('kuku_taught'),
    lines:()=>[L('Kuku','Mari mari, '+S.name+'.','Hola, '+S.name+'.','Hello, '+S.name+'.'),
      N('Entra a la ruka de la izquierda: ahí te explico cómo se habla a los wekufü.','Come into the ruka on the left: I will explain how to speak to the wekufü there.')]},
   {x:10,y:8,name:'',pic:'walker',look:WALKER,path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
@@ -1925,10 +2127,10 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',sky:'lafken'
 ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W___F___W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:4,y:4}},
- npcs:[{x:6,y:2,name:'Kuku',pic:'kuku',look:KUKU,
+ npcs:[{x:6,y:2,name:'Kuku',pic:'kuku',look:KUKU,show:()=>!flag('kuku_taught'),
    lines:[L('Kuku','Kiñe: amutunge.','"Le hablas a uno solo: amutu-nge. La terminación dice a cuántos les hablas."','"You are speaking to just one: amutu-nge. The ending says how many you are speaking to."'),
           L('Kuku','Epu: amutumu.','"Les hablas a los dos juntos: amutu-mu. Si fueran tres o más: -mün."','"You are speaking to both together: amutu-mu. If there were three or more: -mün."'),
-          N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.',)].concat([{fx(){if(!flag('kuku_taught')){setFlag('kuku_taught');persist()}},es:'Lo anoté en tu chillka. Ahora ve al este.',en:'I wrote it in your chillka. Now go east.',who:'',m:''}])}]},
+          N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.',)].concat([{fx(){if(!flag('kuku_taught')){setFlag('kuku_taught');for(const r of ['küpa','nagtu','trafo'])if(S.roots.indexOf(r)<0)S.roots.push(r);S.specials=['lawen','epu'];joinParty('kuku');persist()}},es:'Lo anoté en tu chillka, con tres palabras más: küpa-, nagtu-, trafo-. Voy contigo. Ahora vamos al este.',en:'I wrote it in your chillka, with three more words: küpa-, nagtu-, trafo-. I am coming with you. Now let us go east.',who:'',m:''}])}]},
 ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W_______W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:19,y:4}},
@@ -1957,7 +2159,7 @@ rupu:{name:{m:'Rüpü',es:'El camino',en:'The road'},song:'coast',sky:'lafken',w
  signs:{'14,7':[N('En el pasto alto hay kolokolo que no se ven. Los que se ven pelean si los tocas.','Unseen kolokolo hide in the tall grass. The ones you can see fight when you touch them.')]},
  chests:{'26,3':{root:'umawtu'}},
  encounters:{rate:.12,on:',',parties:[['kolokolo'],['kolokolo','kolokolo']]},
- foes:[{x:20,y:8,pic:'kolokolo',party:['kolokolo','kolokolo','kolokolo'],wander:2},{x:21,y:9,pic:'kura',party:['kura'],wander:1}]},
+ foes:[{x:20,y:8,pic:'kolokolo',party:['kolokolo','kolokolo','kolokolo'],wander:2},{x:21,y:9,pic:'kura',party:['kura'],wander:1,show:()=>flag('kuku_taught')},{x:12,y:2,pic:'chonchon',party:['chonchon','chonchon'],wander:1,show:()=>flag('kuku_taught')}]},
 lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:'cave',indoor:1,battle:{bg:'k_cave'},
  rows:['###############',
        '#______#______#',
