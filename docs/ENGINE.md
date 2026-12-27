@@ -56,6 +56,7 @@ One character per tile. The default letters (`engine/tiles.js`):
 | `W` indoor wall | `R` ruka | `D` its door | `S` stairs |
 | `F` fire (rest and save) | `C` chest | `I` sign | `B` block |
 | `O` plate | `G` gate | `L` locked door | `k` key |
+| `o` boulder | `"` bush | | |
 
 The ground is not drawn tile by tile. `engine/ground.js` computes every pixel from the kind of ground under it and around it, as the games do: grass in dithered ramps, paths and sand that meet the grass along a ragged line, water with a rim, foam, depth and moving glints, cliffs lit from above. A block of `R` tiles with a `D` in the middle of its bottom row becomes one thatched ruka. Trees, chests, blocks and the like stand in depth order with the people, and the player stays faintly visible behind a tree crown.
 
@@ -66,6 +67,10 @@ NB.addMaps({ lof:{
   pal:'cave',                                  // a palette (below), or pal:{G1:'#...'} directly
   tree:'pewen',                                // lafken (default), koyam, mawida, chacay, kelp, koyam2, lawal, pewen, mawida2
   indoor:1,                                    // no cloud shade on the ground; battles get a wall and floor backdrop
+  weather:[['sun',5],['cloud',3],['rain',2],['wind',1]],   // the skies this map can have (also 'snow') and how often
+  sky:'lafken',                                // maps with the same sky share their weather
+  hour:'night', day:false,                     // fix the hour, or stop day and night on this map
+  variant:'pukem',                             // use art/land/<key>@pukem pictures where they exist
   edges:{right:{to:'rupu',x:0,y:5, req:'flag', reqMsg:[lines]}},
   doors:{'4,3':{to:'ruka1',x:4,y:4,dir:'up'}},  stairs:{'27,5':{to:'lolo',x:1,y:9}},
   signs:{'3,7':[lines]},                        // or a function
@@ -76,7 +81,7 @@ NB.addMaps({ lof:{
   foes:[{x:20,y:8,party:['wekufu','wekufu'],wander:2},              // visible; fought on touch
         {x:10,y:8,party:['futra'],boss:1,id:'boss'}],               // a boss stays beaten
   encounters:{rate:.12,on:',',parties:[['wekufu'],['wekufu','wekufu']]},
-  battle:{sky:['#3a56a8','#a8c4ec']},           // sky colours of this map's battle backdrop
+  battle:{bg:'k_cave'},                         // a painted backdrop from art/bg/; or {sky:[top,bottom]} for the engine's own
   onEnter(){ ... }
 }});
 ```
@@ -104,7 +109,25 @@ look:{ t:'F',              // 'F' woman (küpam, long hair, trapelakucha) or 'M'
 // an NPC can vary a shared look: tn (0-4 skin tone), ey (0-5 eyes), hr (0-4 hair)
 ```
 
-Pictures drawn for the game replace all of this. A walking sheet has one row per direction and one column per step. With `hd:2` in the game's settings, a sheet drawn at twice the size and given `scale:.5` shows all its detail:
+Pictures drawn for the game replace all of this, and the engine finds them by file name. Nothing is registered: drop the files in and name the id.
+
+| Folder | Files | Used by |
+|---|---|---|
+| `art/people/<id>/` | `down_0.png` … `up_3.png`, `left_0.png` … (right is left mirrored unless given), `battle_0.png` … | `pic:'<id>'` on a hero or a person |
+| `art/foes/<id>/` | `battle_0.png` … (one is enough); `down_0.png` … to walk on the map | `pic:'<id>'` on a foe (and on the map entry that shows it) |
+| `art/land/` | `tree_<style>_0.png` … `_2`, `rock_0.png`, `rock_1.png`, `bush_0.png`, `ruka_3x2.png` | trees, boulders, bushes and rukas on every map |
+| `art/land/` | `<key>@<variant>.png` | the same, on maps with `variant:'<variant>'` (a season, an era) |
+| `art/bg/` | `<name>.webp` (400×224) | `battle:{bg:'<name>'}` on a map |
+
+A file name ending in `@2x` (`down_0@2x.png`) is art drawn at twice the detail. It is shown at half its size, and with `hd:2` in the game's settings every pixel of it is seen. A missing picture is never an error: the engine draws its own figure, tree or backdrop instead.
+
+`tools/import_art.py` fills these folders from the art data your games already have (`--list` shows every id it finds):
+
+```
+python3 tools/import_art.py ../Nampulkafe/src games/mygame --people millaray,kuku --foes kolokolo --land tree_lafken,ruka_3x2 --bg k_cave
+```
+
+A single sheet (one row per direction, one column per step) also works:
 
 ```js
 NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,rows:['down','left','right','up'],scale:.5});
@@ -149,7 +172,11 @@ NB.on('mapLoaded', id => {...});   NB.on('battleWon', opts => {...});   NB.on('s
 NB.on('defeat', () => {...; return true});     // return true to replace the engine's own behaviour
 ```
 
-Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, battleStart, battleDraw, spoken, battleWon, defeat`.
+Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, weather, battleStart, battleDraw, spoken, battleWon, defeat`.
+
+Outdoor maps pass through day, dusk, night and dawn over twelve minutes of play (`day:false` in the game's settings turns it off). Fires, and the doorways of rukas you can enter, glow in the dark. When the weather changes the engine calls `NB.on('weather',(kind,mapId)=>{...})`, so the pack can name it in its own language; `NB.setWeather('rain')` sets it for a story moment.
+
+When a game starts, the engine checks the pack (rows of one length, known letters, exits and foes that exist) and lists any mistake on the title screen.
 
 Other scenes (a minigame, a cutscene): `NB.scene('palin',{update(){...},draw(c){...},a(){...},b(){...}})`, then set `mode='palin'`.
 

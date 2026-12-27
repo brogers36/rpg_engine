@@ -12,7 +12,7 @@
      bump(x,y,dx,dy)  the player walks into it (return true if the engine should do nothing more)
      img    a picture from the pack instead: {src:'art/tiles.png',sx,sy} (16x16, drawn onto the ground)
    Default letters:  . grass   , tall grass   = path   : sand   ~ water   # rock   T tree   _ floor   W indoor wall
-     R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
+     o boulder   " bush   R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
      B block   O plate   G gate   L locked door   S stairs   k key
    ============================================================ */
 NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o)};
@@ -25,7 +25,10 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('.',{walk:true,g:'g'});NB.tile(',',{walk:true,g:'t'});NB.tile('=',{walk:true,g:'p'});NB.tile(':',{walk:true,g:'s'});
   NB.tile('~',{walk:false,g:'w'});NB.tile('#',{walk:false,g:'r'});NB.tile('_',{walk:true,g:'f'});NB.tile('W',{walk:false,g:'x'});
   NB.tile('T',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+21,11,4,'rgba(0,10,20,.3)')},
-    prop(x,y){return treeCanvas(Math.floor(h2(x,y,40)*3),M.tree||'lafken')},drop:10});
+    prop(x,y){const v=Math.floor(h2(x,y,40)*3),st=M.tree||'lafken';return landPic('tree_'+st+'_'+v)||treeCanvas(v,st)},drop:10});
+  NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v)||rockCanvas(v)},drop:1});
+  NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
+      for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
   NB.tile('R',{walk:false,g:'g'});
   NB.tile('D',{walk:false,g:'g',
     bump(x,y){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
@@ -35,7 +38,7 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
       R(c,4,13,8,2,'#5a3a1c');R(c,5,12,6,1,'#7a5230');
       const hgt=[9,11,8][t],lean=[0,-1,1][t];ell(c,8+lean*.5,13-hgt/2,3.6,hgt/2,'#e84818');ell(c,8+lean,13.5-hgt*.4,2.6,hgt*.38,'#ff9a28');ell(c,8+lean,13.6-hgt*.25,1.5,hgt*.22,'#ffe890');
       R(c,6+t,3+t,1,1,'#ffb040');R(c,10-t,5-t,1,1,'#ff7a20')},null)},
-    pdy:-4,act(){savePoint()}});
+    pdy:-4,light:34,act(){savePoint()}});
   const chest=open=>obj('chest'+open,16,16,c=>{
       R(c,2,7,12,8,'#7a4c1c');R(c,2,13,12,2,'#5a3410');R(c,2,7,1,8,'#9a6a2c');
       if(open){R(c,3,7,10,3,'#140a04');R(c,2,2,12,4,'#8a5c24');R(c,2,2,12,1,'#b8843c');R(c,2,5,12,1,'#e2c27a')}

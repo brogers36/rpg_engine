@@ -56,8 +56,8 @@ function buildLayers(){
       let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
       while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
       for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
-      const rk=rukaCanvas(bw,bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
-      PROPS.push({cv:rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2})}}
+      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      PROPS.push({cv:pic||rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2,smoke:[x*T+rk.smoke[0],y*T+rk.smoke[1]],lit:!!(M.doors&&Object.keys(M.doors).some(k=>{const [dx,dy]=k.split(',').map(Number);return dx>=x&&dx<x+bw&&dy>=y&&dy<y+bh}))})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */
 function changeTile(x,y,ch,keep){grid[y][x]=ch;if(keep)S.flags['t:'+CUR+':'+x+','+y]=ch;buildLayers()}
@@ -140,15 +140,20 @@ function drawMap(c){
   const wf=Math.floor(frame/24)%3;if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy);   // moving water (water tiles only)
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
-  const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
+  const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
   for(const p of PROPS){const cvp=p.cv||p.t.prop(p.x,p.y,frame);if(!cvp)continue;
-    const px=p.cv?p.px+ox:p.x*T+ox+8-cvp.width/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-cvp.height+(p.t.drop||0):p.t.pdy);
-    if(px>LW||py>LH||px+cvp.width<0||py+cvp.height<0)continue;list.push({cv:cvp,px:Math.round(px),py:Math.round(py),base:p.base})}
+    const pic=cvp.im?cvp:null;if(pic&&!okIm(pic))continue;
+    const w=pic?pic.im.naturalWidth*pic.k:cvp.width,h=pic?pic.im.naturalHeight*pic.k:cvp.height;
+    const px=p.cv?p.px+ox:p.x*T+ox+8-w/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-h+(p.t.drop||0):p.t.pdy);
+    if(px>LW||py>LH||px+w<0||py+h<0)continue;list.push({cv:pic?pic.im:cvp,px:Math.round(px*2)/2,py:Math.round(py*2)/2,w,h,base:p.base,smoke:p.smoke,ox,oy})}
   list.sort((a,b)=>a.base-b.base);
-  for(const o of list){if(o.cv)c.drawImage(o.cv,o.px,o.py);else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
+  for(const o of list){if(o.cv){c.drawImage(o.cv,o.px,o.py,o.w,o.h);if(o.smoke)smoke(c,o.smoke[0]+o.ox,o.smoke[1]+o.oy)}else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
   /* the player never disappears behind a tree crown or a roof: drawn once more, faintly, over everything */
-  c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
+  c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
+  drawSky(c,ox,oy);
   NB.emit('mapDraw',c,ox,oy)}
+/* smoke rising from a ruka's roof */
+function smoke(c,x,y){for(let i=0;i<5;i++){const t=(frame/3+i*17)%60,a=.34*(1-t/60);if(a<=0)continue;c.fillStyle='rgba(226,226,236,'+a.toFixed(2)+')';const r=1+Math.floor(t/20);c.fillRect(Math.round(x+Math.sin((frame+i*40)/26)*(2+t/10))-r+1,Math.round(y-t*.42)-r,r*2,r*2)}}
 function drawHUD(c){
   const q=NB.cfg.hpPerHeart,n=Math.ceil(NB.stat.maxHP()/q);
   for(let i=0;i<n;i++){const v=clamp(S.hp-i*q,0,q)/q,x=6+(i%12)*10,y=6+Math.floor(i/12)*10;

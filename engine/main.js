@@ -13,8 +13,8 @@ function titleSetup(){
   $('bCont').style.display=loadSave(SLOT)?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
   const hr=$('tHeroes');hr.innerHTML='';const ids=Object.keys(c.heroes);
   if(ids.length>1)for(const id of ids){const b=document.createElement('button');b.className='opt hero'+(id===HERO?' sel':'');
-    const cvs=document.createElement('canvas');cvs.width=18;cvs.height=32;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
-    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,dir:'down',moving:id===HERO};b._draw=()=>{g.clearRect(0,0,18,32);drawActor(g,he,1,16)};b._draw();
+    const cvs=document.createElement('canvas');cvs.width=40;cvs.height=68;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
+    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,pic:c.heroes[id].pic,dir:'down',moving:id===HERO};g.setTransform(2,0,0,2,0,0);b._draw=()=>{g.clearRect(0,0,20,34);drawActor(g,he,2,17)};b._draw();
     const s=document.createElement('span');s.className='om';s.textContent=c.heroes[id].name;b.appendChild(cvs);b.appendChild(s);
     b.onclick=()=>{HERO=id;sfx('move');titleSetup()};hr.appendChild(b)}}
 function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
@@ -56,6 +56,14 @@ function loop(t){
 NB.start=()=>{
   if(!NB.cfg)throw new Error('Nodnarb: the game pack did not call NB.game({...})');
   if(!NB.cfg.start.map||!NB.maps[NB.cfg.start.map])throw new Error('Nodnarb: cfg.start.map is not a registered map');
+  /* check the pack before the player finds out: rows of one length, known letters, exits that lead somewhere */
+  const bad=[];for(const id in NB.maps){const m=NB.maps[id],w=m.rows[0].length;
+    m.rows.forEach((r,y)=>{if(r.length!==w)bad.push(id+': row '+y+' is '+r.length+' wide, not '+w);for(const ch of r)if(!NB.tiles[ch]&&bad.length<20)bad.push(id+': row '+y+' has the unknown letter "'+ch+'"')});
+    const to=[];for(const k of ['edges','doors','stairs'])for(const q in m[k]||{})to.push(m[k][q].to);
+    for(const t of to)if(!NB.maps[t])bad.push(id+': an exit leads to "'+t+'", which is not a map');
+    for(const f of m.foes||[])for(const q of f.party)if(!NB.foes[q])bad.push(id+': unknown foe "'+q+'"');
+    for(const q of ((m.encounters||{}).parties||[]).flat())if(!NB.foes[q])bad.push(id+': unknown foe "'+q+'"')}
+  if(bad.length){const msg='Nodnarb: the game pack has mistakes:\n'+bad.join('\n');console.error(msg);$('tNote').textContent=msg;$('tNote').style.whiteSpace='pre-wrap';$('tNote').style.color='#ff9a8a'}
   addEventListener('resize',fit);fit();toTitle();requestAnimationFrame(loop);NB.emit('ready')};
 /* for tests: NB.manual=true stops the clock; NB.tick(n) then runs the game's logic n steps */
 NB.tick=n=>{for(let i=0;i<(n||1);i++)update();draw()};

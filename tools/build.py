@@ -11,7 +11,7 @@ A game folder holds game.json ({"id","title","files":[...]}), the files it lists
 """
 import os,sys,json,base64,hashlib,subprocess,time,re,shutil,tempfile
 HERE=os.path.dirname(os.path.abspath(__file__));ENG=os.path.join(os.path.dirname(HERE),'engine')
-ORDER=['core','audio','ui','input','pixel','people','props','ground','art','tiles','map','battle','rules_verbs','pause','strings','main']
+ORDER=['core','audio','ui','input','pixel','people','props','ground','art','tiles','sky','map','battle','rules_verbs','pause','strings','main']
 MIME={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'}
 def read(p):return open(p,encoding='utf-8').read()
 def main():
@@ -39,14 +39,14 @@ def main():
             if ext in MIME:
                 p=os.path.join(root,f);name='art/'+os.path.relpath(p,ad).replace(os.sep,'/')
                 art[name]='data:'+MIME[ext]+';base64,'+base64.b64encode(open(p,'rb').read()).decode()
-    used=[n for n in art if n in js];unused=[n for n in art if n not in js]
+    used=list(art);unused=[]   # every picture in art/ is packed: the engine finds people, foes, land and backdrops by their names
     gamejs='\n'.join(read(os.path.join(game,f)) for f in cfg['files'])
     missing=sorted(set(re.findall(r"""['"](art/[^'"]+)['"]""",gamejs))-set(art))
     if missing:sys.exit('build stopped, the code names pictures that are not in art/: '+', '.join(missing))
     chunks=[{}];size=0
     for n in sorted(used):
         chunks[-1][n]=art[n];size+=len(art[n])
-        if size>1500000:chunks.append({});size=0
+        if size>900000:chunks.append({});size=0
     chunks=[c for c in chunks if c]
     bodies=['__art('+json.dumps(c,separators=(',',':'))+');\n' for c in chunks]
     names=[hashlib.md5(b.encode()).hexdigest()[:12] for b in bodies]

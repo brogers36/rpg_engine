@@ -64,11 +64,14 @@ function updateBattle(){
   for(const fl of B.floats)fl.t++;B.floats=B.floats.filter(fl=>fl.t<50)}
 function drawBattle(c){
   const gy=118;
-  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true))c.drawImage(battleBackdrop(gy),0,0);
+  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){
+    const bg=M&&M.battle&&M.battle.bg&&NB.art.file('art/bg/'+M.battle.bg);
+    if(bg&&okIm(bg)){const iw=bg.im.naturalWidth,ih=bg.im.naturalHeight,sw=Math.min(iw,LW*ih/LH);c.drawImage(bg.im,(iw-sw)/2,0,sw,ih,0,0,LW,LH)}   // a painted backdrop, cut to the screen's width
+    else c.drawImage(battleBackdrop(gy),0,0)}
   /* stage positions: foes on the left, the hero on the right */
   const n=B.foes.length;
-  B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+16+(i%3)*9+Math.floor(i/3)*20+(i%2?8:0)});
-  B.hx=Math.round(LW*.8);B.hy=gy+34;
+  B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+8+(i%3)*7+Math.floor(i/3)*14+(i%2?5:0)});
+  B.hx=Math.round(LW*.8);B.hy=gy+18;
   const order=B.foes.slice().sort((a,b)=>a.y-b.y);
   for(const f of order){if(f.dead&&!(f.fade>0))continue;
     const sx=(f.shake>0?(f.shake%4<2?2:-2):0)+(f.lunge>0?Math.round(Math.sin(f.lunge/12*Math.PI)*14):0),bob=f.def.fly?Math.round(Math.sin((B.t+f.i*20)/14)*3)-10:0;
@@ -77,8 +80,13 @@ function drawBattle(c){
     drawFoe(c,f,f.x+sx,f.y+bob);c.restore();
     if(!f.dead){const w=28,hp=f.hp/f.max;c.fillStyle='#000';c.fillRect(f.x-w/2-1,f.y+6,w+2,4);c.fillStyle='#4a2030';c.fillRect(f.x-w/2,f.y+7,w,2);c.fillStyle=hp>.5?'#58d868':hp>.25?'#f8d848':'#e83848';c.fillRect(f.x-w/2,f.y+7,Math.round(w*hp),2);
       if(B.target===f&&frame%20<12){c.fillStyle='#ffe48a';c.fillRect(f.x-2,f.y-(f.def.size||28)-12+bob,4,4);c.fillRect(f.x-1,f.y-(f.def.size||28)-8+bob,2,2)}}}
-  const hs=B.heroShake>0?(B.heroShake%4<2?2:-2):0,he={look:NB.cfg.heroes[S.hero].look,sheet:NB.cfg.heroes[S.hero].sheet,dir:'left',moving:false};
-  if(!(B.heroFlash>0&&B.heroFlash%4<2)){c.save();c.translate(B.hx+hs,B.hy);c.scale(2,2);drawActor(c,he,-8,-16);c.restore()}
+  const hs=B.heroShake>0?(B.heroShake%4<2?2:-2):0,hd=NB.cfg.heroes[S.hero],hset=hd.pic&&NB.art.set('people',hd.pic);
+  if(!(B.heroFlash>0&&B.heroFlash%4<2)){
+    ell(c,B.hx+hs,B.hy,13,3.6,'rgba(0,10,20,.32)');
+    const bf=hset&&hset.battle&&hset.battle[Math.floor(B.t/12)%hset.battle.length];
+    if(okIm(bf))drawFrame(c,bf,false,B.hx+hs,B.hy+1);                                    // the hero's own battle pose
+    else{const he={look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:'left',moving:false,ghost:1};c.save();c.translate(B.hx+hs,B.hy);c.scale(2,2);drawActor(c,he,-8,-16);c.restore()}}
+  if(M&&!M.indoor){const w=wxNow();if(w&&w!=='sun')drawWeather(c,w,0,0,LW,LH)}
   c.font='bold 8px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='alphabetic';
   /* names: repeats of the same foe share one label with ×2/×3, as in the games */
   const seen={};for(const f of B.alive()){(seen[f.id]=seen[f.id]||[]).push(f)}
@@ -89,6 +97,10 @@ function drawBattle(c){
 function drawFoe(c,f,x,y){
   const d=f.def,sz=d.size||28,white=f.flash>0&&f.flash%4<2;
   if(d.draw){d.draw(c,x,y,B.t,f);return}
+  const set=d.pic&&NB.art.set('foes',d.pic);
+  if(set&&set.battle){const fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
+    if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=fr.im.naturalWidth*fr.k*k,X=Math.round(x-w/2),Y=Math.round(y-sz+2);   // drawn sz pixels high, feet on the ground
+      c.drawImage(white?whiteOf(fr.im):fr.im,X,Y,w,sz);return}}
   if(d.sheet&&NB.art.sheets[d.sheet]&&NB.art.ready(NB.art.sheets[d.sheet].src)){const sh=NB.art.sheets[d.sheet],im=NB.art.img(sh.src),fr=Math.floor(B.t/10)%sh.frames,w=sh.fw*sh.scale,h=sh.fh*sh.scale;
     if(!white)c.drawImage(im,fr*sh.fw,0,sh.fw,sh.fh,Math.round(x-w/2),Math.round(y-h),w,h);return}
   /* no art: the engine's shadow creature in the foe's colour, so a game can be played before it is drawn */
