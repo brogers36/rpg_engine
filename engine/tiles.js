@@ -1,60 +1,67 @@
 /* ============================================================
    NODNARB · tiles
-   A map is rows of characters; each character is a tile kind registered here. The engine ships a small default
-   set that keeps the letters the games already use ('.' grass, '=' path, '~' water, 'T' tree, 'F' kütral,
-   'C' chest, 'I' sign, 'B' block, 'O' plate, 'G' gate, 'L' locked door, 'S' stairs, 'k' key). A pack adds its
-   own or repaints these with NB.tile(ch,{...}):
+   A map is rows of characters; each character is a tile kind registered here. The engine ships a default set
+   that keeps the letters the games already use. A pack adds its own or changes these with NB.tile(ch,{...}):
      walk   can be stepped on
-     paint(g,px,py,x,y)   drawn once into the map's ground picture
-     top(g,px,py,x,y)     drawn once into the picture that goes over the people (tree crowns, roofs)
-     anim(c,px,py,f,x,y)  drawn every frame (water, fire)
-     under  the tile painted beneath this one (default: the map's floor)
+     g      the ground under it, painted by ground.js: 'g' grass, 't' tall grass, 'p' path, 's' sand, 'w' water,
+            'r' rock, 'f' floor, 'x' indoor wall (none: the map's floor)
+     paint(c,px,py,x,y)   drawn once onto the ground (flat things: a plate, stairs, a shadow)
+     prop(x,y,frame)      a canvas that stands on the tile and is drawn in depth order with the people
+                          (a tree, a chest, a block); may change with the frame (fire)
      act(x,y)   the player presses A facing it      step(x,y)  the player lands on it
      bump(x,y,dx,dy)  the player walks into it (return true if the engine should do nothing more)
-     img    a picture from the pack instead of paint: {src:'art/tiles.png',sx,sy} (16x16)
+     img    a picture from the pack instead: {src:'art/tiles.png',sx,sy} (16x16, drawn onto the ground)
+   Default letters:  . grass   , tall grass   = path   : sand   ~ water   # rock   T tree   _ floor   W indoor wall
+     R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
+     B block   O plate   G gate   L locked door   S stairs   k key
    ============================================================ */
 NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o)};
 const tileAt=(x,y)=>inB(x,y)?NB.tiles[grid[y][x]]||NB.tiles['?']:null;
+/* a small object drawn once and kept: obj('name',w,h,c=>{...},outlineColour) */
+function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]=mk(w,h);fn(c);if(shade)cel(cv,shade);if(ol)outline(cv,ol);return PCACHE[key]=cv}
 (function(){
-  const R=(g,col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
-  const speck=(g,px,py,x,y,cols,n,seed)=>{for(let i=0;i<n;i++){const a=Math.floor(h2(x*31+i,y*17,seed)*16),b=Math.floor(h2(x*13,y*29+i,seed+1)*16);R(g,cols[i%cols.length],px+a,py+b,1,1)}};
-  const pal=()=>Object.assign({g1:'#307c34',g2:'#48a048',g3:'#80c868',d1:'#a87848',d2:'#c89860',d3:'#e0bc80',w1:'#2c4c9c',w2:'#4068b8',w3:'#6890d8',wf:'#a8c8f8',
-    r1:'#3c2c20',r2:'#5a4430',r3:'#78604a',f1:'#54381c',f2:'#74542e',f3:'#8a6a44'},(typeof M!=='undefined'&&M&&M.pal)||{});
-  NB.pal=pal;
-  NB.tile('?',{walk:false,paint(g,px,py){R(g,'#f0f',px,py,16,16)}});
-  NB.tile('.',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.g2,px,py,16,16);speck(g,px,py,x,y,[p.g1,p.g3,p.g1],9,3)}});
-  NB.tile(',',{walk:true,under:'.',paint(g,px,py,x,y){const p=pal();for(let i=0;i<4;i++){const a=2+Math.floor(h2(x+i,y,5)*11),b=3+Math.floor(h2(x,y+i,6)*10);R(g,p.g1,px+a,py+b,1,3);R(g,p.g3,px+a+1,py+b-1,1,3)}
-    if(h2(x,y,7)<.35){const a=3+Math.floor(h2(x,y,8)*9),b=3+Math.floor(h2(x,y,9)*9);R(g,h2(x,y,10)<.5?'#f8d848':'#f8f8f8',px+a,py+b,2,2)}}});
-  NB.tile('=',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.d2,px,py,16,16);speck(g,px,py,x,y,[p.d1,p.d3,p.d3],8,11)}});
-  NB.tile('~',{walk:false,paint(g,px,py){R(g,pal().w2,px,py,16,16)},anim(c,px,py,f,x,y){const p=pal(),t=Math.floor(f/20);
-    for(let i=0;i<3;i++){const a=Math.floor(h2(x+i,y,20+(t+i)%4)*12),b=2+i*5+Math.floor(h2(x,y+i,21)*2);R(c,i%2?p.w3:p.wf,px+a,py+b,4,1)}R(c,p.w1,px+((t+x*3)%16),py+15,3,1)}});
-  NB.tile('#',{walk:false,paint(g,px,py,x,y){const p=pal();R(g,p.r2,px,py,16,16);R(g,p.r3,px+1,py+1,14,6);R(g,p.r1,px,py+15,16,1);R(g,p.r1,px+Math.floor(h2(x,y,30)*10)+2,py+8,1,6);speck(g,px,py,x,y,[p.r1,p.r3],5,31)}});
-  NB.tile('T',{walk:false,under:'.',paint(g,px,py){R(g,'rgba(0,0,0,.25)',px+2,py+12,12,3);R(g,'#5a3a1c',px+6,py+6,4,9);R(g,'#3c2410',px+6,py+6,1,9)},
-    top(g,px,py,x,y){const p=pal(),R2=(c,a,b,w,h)=>R(g,c,px+a,py+b,w,h);R2(p.g1,1,-6,14,14);R2(p.g2,2,-8,12,13);R2(p.g3,4,-7,6,4);R2(p.g1,3,3,3,2);if(h2(x,y,40)<.3)R2('#e85868',9,-2,2,2)}});
-  NB.tile('_',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.f2,px,py,16,16);R(g,p.f1,px,py+7,16,1);R(g,p.f1,px,py+15,16,1);R(g,p.f1,px+(y%2?4:12),py,1,7);R(g,p.f1,px+(y%2?12:4),py+8,1,7);speck(g,px,py,x,y,[p.f3],3,50)}});
-  NB.tile('W',{walk:false,paint(g,px,py){const p=pal();R(g,p.r1,px,py,16,16);R(g,p.r2,px,py+2,16,10);R(g,p.r3,px,py+2,16,1)}});
-  NB.tile('R',{walk:false,paint(g,px,py,x,y){R(g,'#b89040',px,py,16,16);for(let i=0;i<4;i++)R(g,i%2?'#8a6a28':'#d8b060',px,py+i*4+(x%2),16,1);R(g,'#6a4a18',px+((x*5)%13),py,1,16)}});
-  NB.tile('D',{walk:false,under:'R',paint(g,px,py){R(g,'#2a1808',px+3,py+2,10,14);R(g,'#4a2c10',px+4,py+3,8,13);R(g,'#1a0e04',px+5,py+5,6,11)},
-    bump(x,y,dx,dy){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
-  NB.tile('F',{walk:false,paint(g,px,py){R(g,'#4a4a4a',px+2,py+11,12,4);R(g,'#2a2a2a',px+3,py+12,10,2);R(g,'#5a3a1c',px+3,py+9,10,2)},
-    anim(c,px,py,f){const t=Math.floor(f/6)%3;R(c,'#f86018',px+5,py+3+t,6,7-t);R(c,'#ffb040',px+6,py+5+(t%2),4,5);R(c,'#fff0a0',px+7,py+7,2,3)},
-    act(){savePoint()}});
-  NB.tile('C',{walk:false,paint(g,px,py){R(g,'#6a4418',px+2,py+5,12,10);R(g,'#8a5c24',px+2,py+5,12,4);R(g,'#e2c27a',px+2,py+9,12,1);R(g,'#e2c27a',px+7,py+8,2,3);R(g,'#2a1808',px+2,py+14,12,1)},
-    act(x,y){openChest(x,y)}});
-  NB.tile('c',{walk:false,paint(g,px,py){R(g,'#6a4418',px+2,py+8,12,7);R(g,'#1a0e04',px+3,py+8,10,3);R(g,'#8a5c24',px+2,py+3,12,3);R(g,'#2a1808',px+2,py+14,12,1)},
-    act(){say(TL('chestEmpty'))}});
-  NB.tile('I',{walk:false,paint(g,px,py){R(g,'#5a3a1c',px+7,py+8,2,7);R(g,'#c89860',px+2,py+2,12,7);R(g,'#5a3a1c',px+2,py+2,12,1);R(g,'#5a3a1c',px+2,py+8,12,1);R(g,'#7a5a30',px+4,py+4,8,1);R(g,'#7a5a30',px+4,py+6,6,1)},
+  const shadow=(c,px,py,rx,ry)=>ell(c,px+8,py+14,rx||7,ry||2.5,'rgba(0,10,20,.28)');
+  NB.tile('?',{walk:false,paint(c,px,py){R(c,px,py,16,16,'#f0f')}});
+  NB.tile('.',{walk:true,g:'g'});NB.tile(',',{walk:true,g:'t'});NB.tile('=',{walk:true,g:'p'});NB.tile(':',{walk:true,g:'s'});
+  NB.tile('~',{walk:false,g:'w'});NB.tile('#',{walk:false,g:'r'});NB.tile('_',{walk:true,g:'f'});NB.tile('W',{walk:false,g:'x'});
+  NB.tile('T',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+21,11,4,'rgba(0,10,20,.3)')},
+    prop(x,y){return treeCanvas(Math.floor(h2(x,y,40)*3),M.tree||'lafken')},drop:10});
+  NB.tile('R',{walk:false,g:'g'});
+  NB.tile('D',{walk:false,g:'g',
+    bump(x,y){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
+  NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},
+    prop(x,y,f){const t=Math.floor(f/7)%3;return obj('fire'+t,16,20,c=>{
+      ell(c,8,15,7,3.4,'#5a5a66');ell(c,8,14.4,6,2.6,'#2a2228');for(const [a,b] of [[2,15],[5,17],[9,17.4],[13,15.6],[3,13],[12,13]])ell(c,a,b,1.8,1.3,'#8e8e98');
+      R(c,4,13,8,2,'#5a3a1c');R(c,5,12,6,1,'#7a5230');
+      const hgt=[9,11,8][t],lean=[0,-1,1][t];ell(c,8+lean*.5,13-hgt/2,3.6,hgt/2,'#e84818');ell(c,8+lean,13.5-hgt*.4,2.6,hgt*.38,'#ff9a28');ell(c,8+lean,13.6-hgt*.25,1.5,hgt*.22,'#ffe890');
+      R(c,6+t,3+t,1,1,'#ffb040');R(c,10-t,5-t,1,1,'#ff7a20')},null)},
+    pdy:-4,act(){savePoint()}});
+  const chest=open=>obj('chest'+open,16,16,c=>{
+      R(c,2,7,12,8,'#7a4c1c');R(c,2,13,12,2,'#5a3410');R(c,2,7,1,8,'#9a6a2c');
+      if(open){R(c,3,7,10,3,'#140a04');R(c,2,2,12,4,'#8a5c24');R(c,2,2,12,1,'#b8843c');R(c,2,5,12,1,'#e2c27a')}
+      else{R(c,2,3,12,5,'#8a5c24');R(c,2,3,12,1,'#b8843c');R(c,2,8,12,1,'#e2c27a');R(c,7,7,2,3,'#ffe48a');R(c,7,9,2,1,'#8a6a20')}
+      R(c,4,4,1,10,'#e2c27a');R(c,11,4,1,10,'#c8a040')},'#1a0e04');
+  NB.tile('C',{walk:false,paint:shadow,prop:()=>chest(0),act(x,y){openChest(x,y)}});
+  NB.tile('c',{walk:false,paint:shadow,prop:()=>chest(1),act(){say(TL('chestEmpty'))}});
+  NB.tile('I',{walk:false,paint(c,px,py){shadow(c,px,py,5,2)},
+    prop:()=>obj('sign',16,18,c=>{R(c,7,9,2,8,'#6a4424');R(c,8,9,1,8,'#4a2c14');R(c,1,2,14,8,'#c89860');R(c,1,2,14,1,'#e8c088');R(c,1,9,14,1,'#8a6238');R(c,1,2,1,8,'#e0b478');
+      R(c,3,4,10,1,'#6a4424');R(c,3,6,7,1,'#6a4424');R(c,12,6,1,1,'#6a4424')},'#24140a'),pdy:-2,
     act(x,y){const s=M.signs&&M.signs[x+','+y];if(typeof s==='function')s();else if(s)say(s)}});
-  const block=(g,px,py)=>{R(g,'#8e8e98',px+1,py+1,14,14);R(g,'#b2b2ba',px+1,py+1,14,3);R(g,'#5a5a66',px+1,py+12,14,3);R(g,'#3a3a44',px+1,py+15,14,1);R(g,'#73737e',px+5,py+6,6,4)};
-  NB.tile('B',{walk:false,paint:block,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true},act(x,y){pullBlock(x,y)}});
-  NB.tile('O',{walk:true,paint(g,px,py){R(g,'#3a3a44',px+2,py+2,12,12);R(g,'#5a5a66',px+3,py+3,10,10);R(g,'#e2c27a',px+6,py+6,4,4)}});
-  NB.tile('Q',{walk:false,under:'O',paint:block,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true}});
-  NB.tile('G',{walk:false,paint(g,px,py){for(let i=0;i<4;i++)R(g,'#3a3a44',px+1+i*4,py,2,16);R(g,'#5a5a66',px,py+3,16,2);R(g,'#5a5a66',px,py+11,16,2)},
+  const block=()=>obj('block',16,20,c=>{   // a stone block seen from the front and a little above
+      R(c,1,1,14,7,'#b6b6c0');R(c,1,1,14,1,'#d8d8e2');R(c,1,1,1,7,'#cacad4');R(c,3,3,10,3,'#a4a4b0');R(c,4,4,3,1,'#c4c4ce');
+      R(c,1,8,14,11,'#7c7c88');R(c,1,8,14,1,'#9a9aa6');R(c,1,17,14,2,'#56565f');R(c,14,8,1,11,'#5e5e68');R(c,5,11,6,4,'#6a6a76');R(c,5,11,6,1,'#5a5a64');R(c,3,10,1,2,'#8c8c98')},'#22222a');
+  NB.tile('B',{walk:false,paint:shadow,prop:block,pdy:-5,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true},act(x,y){pullBlock(x,y)}});
+  const plate=(c,px,py,down)=>{R(c,px+2,py+3,12,11,'#2a2a32');R(c,px+3,py+4,10,9,down?'#4a4a54':'#6a6a76');R(c,px+3,py+4,10,1,down?'#3a3a44':'#8e8e9a');R(c,px+3,py+12,10,1,'#3a3a44');R(c,px+6,py+6,4,5,down?'#a88a40':'#e2c27a');R(c,px+7,py+7,2,3,down?'#8a6a20':'#fff0b0')};
+  NB.tile('O',{walk:true,paint:(c,px,py)=>plate(c,px,py,0)});
+  NB.tile('Q',{walk:false,under:'O',paint(c,px,py){plate(c,px,py,1);shadow(c,px,py)},prop:block,pdy:-5,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true}});
+  NB.tile('G',{walk:false,prop:()=>obj('gate',16,22,c=>{R(c,0,2,16,2,'#6a6a76');R(c,0,2,16,1,'#9a9aa6');R(c,0,16,16,2,'#4a4a54');
+      for(let i=0;i<4;i++){R(c,1+i*4,0,2,21,'#5a5a66');R(c,1+i*4,0,1,21,'#8e8e9a');R(c,1+i*4,0,2,1,'#c0c0cc')}},'#16161c'),pdy:-6,
     bump(){if(!P.bump){P.bump=1;sfx('bad');say(TL('gate'))}return true}});
-  NB.tile('L',{walk:false,paint(g,px,py){R(g,'#4a2c10',px+2,py+1,12,15);R(g,'#6a4418',px+3,py+2,10,14);R(g,'#e2c27a',px+7,py+8,2,3)},
+  NB.tile('L',{walk:false,prop:()=>obj('lock',16,22,c=>{R(c,1,1,14,20,'#6a4418');R(c,1,1,14,1,'#9a6a2c');for(let i=0;i<3;i++)R(c,5+i*4,2,1,19,'#4a2c10');
+      R(c,1,6,14,2,'#3a3a44');R(c,1,15,14,2,'#3a3a44');R(c,6,9,4,5,'#e2c27a');R(c,7,10,2,2,'#1a1410');R(c,7,12,1,1,'#1a1410')},'#1a0e04'),pdy:-6,
     bump(x,y){if(S.keys>0){S.keys--;changeTile(x,y,M.floor,true);sfx('door');persist();say(TL('unlock'))}else if(!P.bump){P.bump=1;sfx('bad');say(TL('locked'))}return true}});
-  NB.tile('S',{walk:true,paint(g,px,py){for(let i=0;i<4;i++){R(g,i%2?'#3a3a44':'#5a5a66',px+1,py+i*4,14,4)}R(g,'#14161c',px+1,py+12,14,4)},
+  NB.tile('S',{walk:true,paint(c,px,py){R(c,px,py,16,16,'#0a0a0e');for(let i=0;i<4;i++){R(c,px+1+i,py+2+i*3.5,14-i*2,3,rgb(lerp3(PL.C3,PL.C0,i/3.5)));R(c,px+1+i,py+2+i*3.5,14-i*2,1,rgb(lerp3([255,255,255],PL.C2,.5+i*.14)))}},
     step(x,y){const s=M.stairs&&M.stairs[x+','+y];if(!s)return;if(s.req&&!flag(s.req)){say(s.reqMsg);return}sfx('door');loadMap(s.to,s.x,s.y,s.dir)}});
-  NB.tile('k',{walk:true,paint(g,px,py){R(g,'#e2c27a',px+5,py+4,4,4);R(g,'#1a1410',px+6,py+5,2,2);R(g,'#e2c27a',px+7,py+8,2,6);R(g,'#e2c27a',px+9,py+11,2,1);R(g,'#e2c27a',px+9,py+13,2,1)},
+  NB.tile('k',{walk:true,paint(c,px,py){shadow(c,px,py,4,1.6);c.drawImage(obj('key',10,14,c2=>{R(c2,2,1,5,5,'#e2c27a');R(c2,3,2,3,3,'#00000000');c2.clearRect(4,2,1,3);c2.clearRect(3,3,3,1);R(c2,4,6,2,7,'#e2c27a');R(c2,6,9,2,1,'#e2c27a');R(c2,6,11,2,1,'#e2c27a');R(c2,2,1,1,5,'#fff0b0');R(c2,4,6,1,7,'#fff0b0')},'#3a2a08'),px+3,py)},
     step(x,y){changeTile(x,y,M.floor,true);S.keys++;sfx('pick');persist();say(TL('key'))}});
 })();

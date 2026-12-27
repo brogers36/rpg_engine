@@ -64,12 +64,7 @@ function updateBattle(){
   for(const fl of B.floats)fl.t++;B.floats=B.floats.filter(fl=>fl.t<50)}
 function drawBattle(c){
   const gy=118;
-  /* the backdrop: the pack's own painter (cfg.battleBg(c,B,groundY), return true), or a plain one in the map's colours;
-     a map can set battle:{sky:[top,bottom],g1,g2,g3} (a cave, a night) */
-  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){const p=Object.assign({sky:['#28306a','#8a9ad0']},NB.pal(),(M&&M.battle)||{});
-    const g=c.createLinearGradient(0,0,0,gy);g.addColorStop(0,p.sky[0]);g.addColorStop(1,p.sky[1]);c.fillStyle=g;c.fillRect(0,0,LW,gy);
-    c.fillStyle=p.g1;c.fillRect(0,gy-10,LW,10);for(let i=0;i<LW;i+=8){c.fillStyle=p.g1;c.fillRect(i,gy-14-Math.floor(h2(i,3,60)*10),8,14)}
-    c.fillStyle=p.g2;c.fillRect(0,gy,LW,LH-gy);for(let i=0;i<70;i++){c.fillStyle=i%2?p.g1:p.g3;c.fillRect(Math.floor(h2(i,1,61)*LW),gy+Math.floor(h2(i,2,62)*(LH-gy)),2,1)}}
+  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true))c.drawImage(battleBackdrop(gy),0,0);
   /* stage positions: foes on the left, the hero on the right */
   const n=B.foes.length;
   B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+16+(i%3)*9+Math.floor(i/3)*20+(i%2?8:0)});
@@ -90,17 +85,36 @@ function drawBattle(c){
   let ly=12;for(const id in seen){const l=seen[id],nm=(l[0].def.m||G(l[0].def))+(l.length>1?' ×'+l.length:'');c.fillStyle='#000';c.fillText(nm,LW*.3+1,ly+1);c.fillStyle='#fff';c.fillText(nm,LW*.3,ly);ly+=10}
   for(const fl of B.floats){const y=fl.y-fl.t*.5;c.globalAlpha=fl.t>35?(50-fl.t)/15:1;c.fillStyle='#000';c.fillText(fl.txt,fl.x+1,y+1);c.fillStyle=fl.col;c.fillText(fl.txt,fl.x,y)}
   c.globalAlpha=1;c.textAlign='left';
-  NB.emit('battleDraw',c,B);drawHUD(c)}
+  NB.emit('battleDraw',c,B)}
 function drawFoe(c,f,x,y){
   const d=f.def,sz=d.size||28,white=f.flash>0&&f.flash%4<2;
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   if(d.sheet&&NB.art.sheets[d.sheet]&&NB.art.ready(NB.art.sheets[d.sheet].src)){const sh=NB.art.sheets[d.sheet],im=NB.art.img(sh.src),fr=Math.floor(B.t/10)%sh.frames,w=sh.fw*sh.scale,h=sh.fh*sh.scale;
     if(!white)c.drawImage(im,fr*sh.fw,0,sh.fw,sh.fh,Math.round(x-w/2),Math.round(y-h),w,h);return}
-  /* no art: a plain shadow creature in the foe's colour, so a game can be played before it is drawn */
-  const col=white?'#fff':(d.color||'#5a3a7a'),w=Math.round(sz*.8),h=sz,X=Math.round(x-w/2),Y=Math.round(y-h),wob=Math.round(Math.sin((B.t+f.i*9)/9)*1.5);
-  c.fillStyle='#140e18';c.fillRect(X-1,Y+3,w+2,h-3);c.fillRect(X+2,Y-1,w-4,h);
-  c.fillStyle=col;c.fillRect(X,Y+4,w,h-5);c.fillRect(X+3,Y,w-6,h-2);
-  for(let i=0;i<w;i+=6){c.fillStyle='#140e18';c.fillRect(X+i+2+wob,Y+h-4,2,4)}
-  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(X+3,Y+2,w-6,3);
-  if(!white){c.fillStyle='#fff';c.fillRect(X+Math.round(w*.25),Y+Math.round(h*.3),4,4);c.fillRect(X+Math.round(w*.6),Y+Math.round(h*.3),4,4);
-    c.fillStyle=d.eye||'#e83848';c.fillRect(X+Math.round(w*.25)+2,Y+Math.round(h*.3)+1,2,2);c.fillRect(X+Math.round(w*.6)+2,Y+Math.round(h*.3)+1,2,2)}}
+  /* no art: the engine's shadow creature in the foe's colour, so a game can be played before it is drawn */
+  const cv2=foeCanvas(d.color||'#5a3a7a',sz,d.eye,Math.floor((B.t+f.i*9)/14)%2,white);c.drawImage(cv2,Math.round(x-sz/2),Math.round(y-sz))}
+/* the backdrop when the pack paints none: painted once per map and screen width, from the map's palette.
+   Outdoors: a dithered sky with clouds, far hills, a line of the map's trees, grass. Indoors or underground
+   (a map whose floor is slab floor): a rock wall and the slab floor. A map can set battle:{sky:[top,bottom]}. */
+function battleBackdrop(gy){
+  const key='bb'+CUR+LW;if(PCACHE[key])return PCACHE[key];
+  for(const k in PCACHE)if(k.indexOf('bb')===0)delete PCACHE[k];
+  applyPal(M);const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
+  const sk=((M.battle||{}).sky||['#3a56a8','#a8c4ec']).map(hexRGB),hill=lerp3(PL.G1,sk[1],.55),hill2=lerp3(PL.G0,sk[1],.35);
+  for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){let col;
+    if(inside){
+      if(y<gy){const n=vnoise(x,y,11,51)*.6+vnoise(x,y,4,52)*.4,k=.45+.55*y/gy;col=ditherRamp([PL.C0,PL.C1,lerp3(PL.C1,PL.C2,.5),PL.C2],n*k,x,y);
+        if(h2(x>>3,y>>3,55)<.25){const u=x&7,v=y&7;if(u===v)col=PL.C0}if(y>gy-3)col=PL.C0}
+      else{const yy=Math.floor((y-gy)*1.6),u=(x+((yy>>4)%2)*8)%16,v=yy%16;col=(u===15||v===15)?PL.C1:(u===0||v===0)?PL.C3:(h2((x+((yy>>4)%2)*8)>>4,yy>>4,4)<.25?PL.CD:PL.C2);
+        if(y<gy+6)col=lerp3(col,[8,5,4],(gy+6-y)/6*.5)}}
+    else if(y<gy){
+      const h1=gy-18-vnoise(x,0,46,7)*30-vnoise(x,0,13,8)*7,h2b=gy-8-vnoise(x,3,30,9)*18-vnoise(x,3,9,10)*4;
+      if(y>h2b)col=ditherRamp([hill2,lerp3(hill2,PL.G0,.5)],(y-h2b)/20,x,y);
+      else if(y>h1)col=ditherRamp([hill,lerp3(hill,hill2,.6)],(y-h1)/30,x,y);
+      else{col=ditherRamp([sk[0],lerp3(sk[0],sk[1],.33),lerp3(sk[0],sk[1],.66),sk[1]],y/gy,x,y);
+        const cl=vnoise(x,y*2.6,34,61)*.65+vnoise(x,y*2.6,11,62)*.35;if(cl>.6&&y<gy*.62)col=lerp3(col,[255,255,255],cl>.68?.8:((x+y)&1)?.6:.3)}}
+    else{const g2=ctGrass(x,y+900),k=1-.16*(y-gy)/(LH-gy);col=[g2[0]*k,g2[1]*k,g2[2]*k];if(y<gy+2)col=lerp3(col,PL.G0,.6)}
+    const i=(y*LW+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255}
+  c.putImageData(id,0,0);
+  if(!inside)for(let x=-6;x<LW+20;x+=17+Math.floor(h2(x,1,70)*9)){const t=treeCanvas(Math.floor(h2(x,2,71)*3),M.tree||'lafken');c.drawImage(t,x-t.width/2,gy+3-t.height+Math.floor(h2(x,3,72)*4))}
+  return PCACHE[key]=cv2}

@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='48694ef-202612262033';</script>
+<script>window.NB_BUILD='4d1a29a-202612262105';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -58,7 +58,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
 #title .row{display:flex;gap:.5em;flex-wrap:wrap;justify-content:center}
 #title .opt{align-items:center;padding:.4em 1em;min-width:8em}
 #title .hero{min-width:5.5em;padding:.3em .5em}
-#title .hero canvas{image-rendering:pixelated;width:3.2em;height:4.8em}
+#title .hero canvas{image-rendering:pixelated;width:3.4em;height:6em}
 #title .small{font-size:.8em;opacity:.75;margin-top:.4em;max-width:40em}
 #mbtn{position:absolute;right:.5em;top:.5em;z-index:12;width:2.2em;height:2.2em;border-radius:50%;border:2px solid #e2c27a;background:#1a1648c8;color:#ffe48a;font:bold 1em ui-monospace,monospace;cursor:pointer;display:none;padding:0}
 #master{position:fixed;left:6px;top:6px;z-index:90;font:12px ui-monospace,monospace}
@@ -82,7 +82,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
   </div>
 </div></div>
 <script>const ART={};function __art(o){Object.assign(ART,o)}</script>
-<script src="a/e19da8ff6d0f.js"></script>
+<script src="a/4af1bc62a68b.js"></script>
 
 <script>
 /* ============================================================
@@ -91,14 +91,14 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.1.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.2.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 /* the low-resolution frame every scene draws into; present() blows it up by a whole number, then fits it once
    ("sharp bilinear"), so every game pixel comes out the same size on any screen */
 const LO=document.createElement('canvas');LO.width=LW;LO.height=LH;const lx=LO.getContext('2d');lx.imageSmoothingEnabled=false;
-let UPK=2;const UP=document.createElement('canvas'),upx=UP.getContext('2d');
+let UPK=2,HDK=1;const UP=document.createElement('canvas'),upx=UP.getContext('2d');
 function setBacking(si){const dpr=Math.min(2,window.devicePixelRatio||1),bw=Math.max(W,Math.round(LW*si*dpr)),bh=Math.max(H,Math.round(LH*si*dpr));
   if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}upKfit()}
 function upKfit(){UPK=Math.max(1,Math.floor(cv.width/LO.width+1e-6));const uw=LO.width*UPK,uh=LO.height*UPK;if(UP.width!==uw||UP.height!==uh){UP.width=uw;UP.height=uh}upx.imageSmoothingEnabled=false}
@@ -112,7 +112,7 @@ function present(){
 /* the view is always 224 game pixels tall; its width follows the screen's shape (256 to 400) */
 function setView(lw){
   lw=Math.max(256,Math.min(400,Math.round(lw/2)*2));if(lw===LW)return false;
-  LW=lw;W=LW*2;LO.width=LW;LO.height=LH;lx.imageSmoothingEnabled=false;
+  LW=lw;W=LW*2;LO.width=LW*HDK;LO.height=LH*HDK;lx.imageSmoothingEnabled=false;
   $('screen').style.setProperty('--lw',LW);return true}
 function fit(){
   const pad=matchMedia('(hover:hover) and (pointer:fine)').matches?60:14;
@@ -464,6 +464,344 @@ addEventListener('pointerdown',()=>auInit(),{capture:true});
 })();
 
 /* ============================================================
+   NODNARB · pixel helpers
+   The small drawing tools the games' art is made with (from src/retro.js and src/mapstate.js): pixel ellipses,
+   a one-pixel outline, three-tone cel shading, value noise, and ramps dithered on a 4x4 Bayer grid.
+   ============================================================ */
+const hexRGB=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const PCACHE={},CCACHE={};
+function R(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function ell(c,cx,cy,rx,ry,col){if(rx<=0||ry<=0)return;c.fillStyle=col;for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++){const dy=(y+.5-cy)/ry;if(Math.abs(dy)>1)continue;const hw=rx*Math.sqrt(1-dy*dy);const x0=Math.round(cx-hw),x1=Math.round(cx+hw);if(x1>x0)c.fillRect(x0,y,x1-x0,1)}}
+function outline(cvs,col){const x=cvs.getContext('2d'),w=cvs.width,h=cvs.height,d=x.getImageData(0,0,w,h),a=d.data,o=new Uint8ClampedArray(a);const [r,g,b]=hexRGB(col);
+  for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4;if(a[i+3]>40)continue;
+    if((X+1<w&&a[i+7]>200)||(X>0&&a[i-1]>200)||(y+1<h&&a[i+w*4+3]>200)||(y>0&&a[i-w*4+3]>200)){o[i]=r;o[i+1]=g;o[i+2]=b;o[i+3]=255}}
+  d.data.set(o);x.putImageData(d,0,0);return cvs}
+function mirror(src){const [c,x]=mk(src.width,src.height);x.translate(src.width,0);x.scale(-1,1);x.drawImage(src,0,0);return c}
+/* cel shading: three flat tones (highlight / base / shadow), light from the top-left */
+function cel(cvs,str){
+  const x=cvs.getContext('2d'),w=cvs.width,h=cvs.height,d=x.getImageData(0,0,w,h),a=d.data,o=new Uint8ClampedArray(a);
+  const op=(X,Y)=>X>=0&&Y>=0&&X<w&&Y<h&&a[(Y*w+X)*4+3]>128;let minY=h,maxY=0;
+  for(let y=0;y<h;y++)for(let X=0;X<w;X++)if(a[(y*w+X)*4+3]>128){if(y<minY)minY=y;if(y>maxY)maxY=y}
+  const span=Math.max(1,maxY-minY),k=Math.max(1,Math.round(w/24));
+  for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4;if(a[i+3]<=128)continue;
+    let l=(.4-(y-minY)/span)*.5;if(!op(X-k,y-k))l+=.5;if(!op(X+k,y+k)||!op(X+2*k,y+2*k))l-=.5;l*=str||1;
+    if(l>.25)for(let c=0;c<3;c++)o[i+c]=a[i+c]+(255-a[i+c])*.3;
+    else if(l<-.2){o[i]=a[i]*.68;o[i+1]=a[i+1]*.68;o[i+2]=Math.min(255,a[i+2]*.78)}}
+  d.data.set(o);x.putImageData(d,0,0);return cvs}
+const lerp3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+function ctShade(hex,t){const [r,g,b]=hexRGB(hex);const f=v=>Math.max(0,Math.min(255,Math.round(t<0?v*(1+t):v+(255-v)*t)));return 'rgb('+f(r)+','+f(g)+','+f(b)+')'}
+function vnoise(x,y,s,k){const gx=Math.floor(x/s),gy=Math.floor(y/s),fx=x/s-gx,fy=y/s-gy,a=h2(gx,gy,k),b=h2(gx+1,gy,k),c=h2(gx,gy+1,k),d=h2(gx+1,gy+1,k),u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+const GFN=v=>Math.floor(v);
+function ditherRamp(ramp,n,gx,gy){const t=Math.max(0,Math.min(.999,n))*(ramp.length-1),i=Math.floor(t),f=t-i;return ramp[Math.min(ramp.length-1,f>(BAYER[GFN(gy)&3][GFN(gx)&3]+.5)/16?i+1:i)]}
+
+/* ============================================================
+   NODNARB · people
+   The engine's built-in people: the 18x32 figure generator of the games' classic graphics (src/retro.js,
+   ctCharSpriteRaw), lifted as it is. A person is described by a "look", in the games' own format:
+     {t:'F'|'M',            woman (küpam, long hair, trapelakucha) or man (makuñ, trarilonko)
+      c,C   dress and its shade (women)        p,P   poncho or shirt and its shade (men)
+      r     belt / band          b,B   headband and its marks        w  pattern on the belt
+      s,S,q skin, its shade, cheek              h,H   hair and its light        l,L,f  legs, feet
+      small:1  a child,  fixedSkin:1  do not apply the tn/ey/hr variations}
+   An NPC may also give tn (0-4 skin tone), ey (0-5 eyes), hr (0-4 hair) to vary a shared look.
+   A pack that has drawn its people uses picture sheets instead (NB.art.sheet).
+   ============================================================ */
+const SKINT=[['#ecb88c','#c48a5c'],['#e0a474','#b67a4a'],['#cc8c5a','#9e663a'],['#b0713e','#845026'],['#8f5730','#663c1e']];
+const EYET=['#1c120e','#32200f','#4c3014','#6b4a1e','#3f4f2e','#3e6490'];
+const HAIRT=[['#201820','#584860'],['#241a14','#5a4638'],['#33241a','#6e5440'],['#4a3524','#8a6a4c'],['#45261c','#7e4a38']];
+const BASEP={o:'#181018',s:'#e8a878',S:'#c07850',h:'#201820',H:'#584860',b:'#d83030',B:'#f8d050',p:'#3050b0',P:'#203878',w:'#f0e8d0',r:'#d83030',l:'#5a4430',L:'#3a2a1c',f:'#6a3a1a',e:'#201018',W:'#ffffff',m:'#a04838',q:'#f09878',x:'#e0e0f0',X:'#9898b0',k:'#282438',K:'#14121e',c:'#8a2458',C:'#5a1838'};
+const LOOKK=new Map();function lookKey(l){let k=LOOKK.get(l);if(!k){k=JSON.stringify(l||{});LOOKK.set(l,k)}return k}
+function personSprite(look,dir,fr,seated,tn,ey,hr){
+  const key='ct'+lookKey(look)+dir+fr+(seated?'z':'')+':'+(tn==null?'-':tn)+(ey==null?'-':ey)+(hr==null?'-':hr);if(CCACHE[key])return CCACHE[key];
+  if(dir==='left')return CCACHE[key]=mirror(personSprite(look,'right',fr,seated,tn,ey,hr));
+  const L0=look||{},pal=Object.assign({},BASEP,L0),F=L0.t==='F',small=!!L0.small;
+  if(!L0.fixedSkin){if(tn!=null){pal.s=SKINT[tn][0];pal.S=SKINT[tn][1];pal.q=ctShade(SKINT[tn][0],.1)}if(ey!=null)pal.e=EYET[ey];if(hr!=null&&!L0.h){pal.h=HAIRT[hr][0];pal.H=HAIRT[hr][1]}}
+  const W=18,H=small?26:32,g=[...Array(H)].map(()=>Array(W).fill(null));
+  const P=(x,y,m)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<W&&y>=0&&y<H)g[y][x]=m};
+  const E=(cx,cy,rx,ry,m)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2<=1)g[y][x]=m};
+  const Rr=(x,y,w,h,m)=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)P(xx,yy,m)};
+  const st=[0,1,0,2][fr%4];               // 0 stand, 1 left step, 2 right step
+  const tY=14,tH=small?6:9,lY=tY+tH,lH=small?4:7;   // torso top/height, legs top/height
+  const R=dir==='right',U=dir==='up';
+  // ---- legs / feet ----
+  if(seated){
+    // folded legs: a lap in front, feet tucked at the sides
+    const lc=F?'c':'l';
+    if(R){Rr(6,lY,8,2,lc);Rr(12,lY+1,2,1,'f')}
+    else{Rr(4,lY,10,2,lc);P(4,lY+2,'f');P(5,lY+2,'f');P(12,lY+2,'f');P(13,lY+2,'f')}
+  } else if(!F||U||R){
+    if(R){const a=st===1?-1:st===2?1:0;Rr(7+a,lY,3,lH-1,'l');Rr(9-a,lY,3,lH-1,'L');Rr(6+a*2,lY+lH-1,4,1,'f');Rr(9-a*2,lY+lH-1,4,1,'f')}
+    else{const a=st===1?1:0,b=st===2?1:0;Rr(5,lY,3,lH-1-a,'l');Rr(10,lY,3,lH-1-b,'l');Rr(4,lY+lH-1-a,4,1,'f');Rr(10,lY+lH-1-b,4,1,'f')}
+  } else {Rr(5,lY+lH-2,3,2,'f');Rr(10,lY+lH-2,3,2,'f')}
+  // ---- torso ----
+  const tc=F?'c':'p';
+  if(R){Rr(6,tY,7,tH,tc);if(F&&!seated)for(let y=0;y<lH-1;y++)Rr(6-(y>>1),lY+y,7+(y>>1)+(y>>2),1,tc)}
+  else{E(9,tY+2,5.2,2.6,tc);Rr(4,tY+1,10,tH-1,tc);if(F&&!seated)for(let y=0;y<lH-1;y++)Rr(4-(y>>2),lY+y,10+((y>>2)*2),1,tc)}
+  // pattern band / belt
+  const by=tY+tH-3;
+  if(!U||F){if(R)Rr(6,by,7,1,'r');else Rr(4,by,10,1,'r');for(let x=(R?6:4);x<(R?13:14);x+=2)P(x,by+1,'w')}
+  if(F&&!U){Rr(7,tY+1,4,1,'x');P(8,tY+2,'x');P(9,tY+2,'X')}   // trapelakucha
+  // ---- arms & hands ----
+  if(R){const a=st===1?-1:st===2?1:0;Rr(9+a,tY+1,2,tH-2,tc==='c'?'C':'P');Rr(9+a*2,tY+tH-1,2,2,'s')}
+  else{const a=st===1?-1:st===2?1:0;Rr(2,tY+1+a,2,tH-2,tc==='c'?'C':'P');Rr(14,tY+1-a,2,tH-2,tc==='c'?'C':'P');Rr(2,tY+tH-1+a,2,2,'s');Rr(14,tY+tH-1-a,2,2,'s')}
+  // ---- head ----
+  const hx=R?8:9;
+  if(U){E(9,7.4,7.4,7,'h');if(F){E(9,15,6.2,8,'h')}else E(9,12,5,2.6,'h')}
+  else if(R){
+    if(F)E(hx-2,14,4.2,7,'h');
+    E(hx-.5,7.4,7,6.8,'h');E(hx+2.6,10.2,4.4,4.6,'s');P(hx+7,11,'s');P(hx+7,10,'s');
+    Rr(hx,4,6,2,'h');Rr(hx+1,6,5,1,'h');P(hx+6,6,'h');P(hx+3,7,'h');
+    Rr(hx-1,8,2,6,'h');P(hx+1,10,'S');P(hx+1,11,'S');
+  } else {
+    if(F){Rr(2,8,3,11,'h');Rr(13,8,3,11,'h');P(2,19,'.');P(15,19,'.')}
+    E(9,7.4,7.4,6.8,'h');E(9,10.4,5.4,5,'s');
+    for(let x=4;x<14;x++){const fy=6+(x%3===1?2:x%3===2?1:0);for(let y=4;y<=fy;y++)P(x,y,'h')}
+    Rr(3,8,2,5,'h');Rr(13,8,2,5,'h');
+  }
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(g[y][x]==='.')g[y][x]=null;
+  // headband (trarilonko) for men, band for women
+  if(!small){if(!F){if(R)Rr(hx-6,5,13,1,'b');else if(!U)Rr(2,5,14,1,'b');else Rr(2,6,14,1,'b');for(let x=(R?hx-5:3);x<(R?hx+6:15);x+=3)P(x,U?6:5,'B')}
+    else if(!U)Rr(R?hx-4:3,4,R?9:12,1,'b')}
+  // ---- face ----
+  if(!U){
+    if(R){P(hx+4,8,'h');P(hx+5,8,'h');P(hx+4,9,'e');P(hx+5,9,'e');P(hx+4,10,'e');P(hx+5,10,'W');P(hx+4,11,'e');P(hx+5,11,'e');P(hx+6,13,'m');P(hx+3,12,'q')}
+    else{P(6,8,'h');P(7,8,'h');P(11,8,'h');P(12,8,'h');
+      for(const ex of [6,11]){P(ex,9,'e');P(ex+1,9,'e');P(ex,10,'e');P(ex+1,10,'e');P(ex,11,'e');P(ex+1,11,'e')}
+      P(7,9,'W');P(12,9,'W');P(9,12,'S');P(8,13,'m');P(9,13,'m');P(5,12,'q');P(13,12,'q')}
+  }
+  // ---- render with shading + selective outline ----
+  const [cvs,c]=mk(W,H),lit=(x,y,m)=>{const n=(xx,yy)=>xx<0||yy<0||xx>=W||yy>=H?null:g[yy][xx];return [n(x-1,y)!==m||n(x,y-1)!==m,n(x+1,y)!==m||n(x,y+1)!==m]};
+  const base=m=>({h:pal.h,s:pal.s,S:pal.S,p:pal.p,P:pal.P,c:pal.c,C:pal.C,b:pal.b,B:pal.B,r:pal.r,w:pal.w,l:pal.l,L:pal.L,f:pal.f,e:pal.e,W:'#ffffff',m:pal.m,q:pal.q,x:pal.x,X:pal.X})[m]||'#ff00ff';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const m=g[y][x];if(!m)continue;let col=base(m);
+    if('hspPcCl'.includes(m)){const [tl,br]=lit(x,y,m);if(tl&&!br)col=ctShade(col,.22);else if(br&&!tl)col=ctShade(col,-.3);else if(br&&tl)col=ctShade(col,-.1)}
+    if(m==='h'&&!U&&((x+y)%5===0)&&y<6)col=ctShade(pal.H||pal.h,.15);
+    if(m==='h'&&y>=1&&y<=3&&x>=(R?hx-3:6)&&x<=(R?hx+1:10)&&(x+y)%2===0)col=ctShade(pal.H||pal.h,.25);
+    if(m==='s'&&x>(R?hx+3:11)&&y>11)col=ctShade(pal.S,0);
+    c.fillStyle=col;c.fillRect(x,y,1,1)}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(g[y][x])continue;let nb=null;for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<W&&yy<H&&g[yy][xx]){nb=g[yy][xx];break}}
+    if(nb){c.fillStyle=ctShade(base(nb),-.72);c.fillRect(x,y,1,1)}}
+  if(seated){const hh=lY+4,[cv2,c2]=mk(W,hh);c2.drawImage(cvs,0,0,W,hh,0,0,W,hh);return CCACHE[key]=cv2}
+  return CCACHE[key]=cvs;
+}
+
+/* ============================================================
+   NODNARB · props
+   Things that stand on the ground and are drawn in depth order with the people: trees, rocks, rukas.
+   Lifted from the games' src/retro.js. Tree styles: lafken, koyam, mawida, chacay, kelp (leafy, 36x42) and
+   koyam2, lawal, pewen, mawida2 (the older small styles); a map chooses with tree:'style'.
+   ============================================================ */
+const CTLEAF={kelp:['#063028','#0a4638','#106050','#1a7e66','#2aa080','#48c49a'],chacay:['#2e2c0a','#4c4812','#6a621c','#8a7e2e','#aca046','#d0c468'],lafken:['#0e2e14','#1a4a1e','#286a26','#3e8a30','#68ae42','#9ad060'],koyam:['#2a3208','#46520e','#646e16','#86882a','#acaa40','#d8cc64'],mawida:['#06221a','#0e3426','#184e36','#24684a','#3e8a62','#6ab48a']};
+function ctTree(v,style){
+  const k='cttree'+style+v;if(PCACHE[k])return PCACHE[k];
+  const W=36,Hh=42,[cvs,c]=mk(W,Hh),ramp=CTLEAF[style],tr=['#2a1a0c','#4a2e16','#6a4422','#8a5a30'];
+  R(c,15,24,6,17,tr[1]);R(c,15,24,2,17,tr[2]);R(c,19,24,2,17,tr[0]);for(let y=26;y<40;y+=3)R(c,16,y,2,1,tr[3]);R(c,12,39,12,2,tr[1]);R(c,11,40,3,1,tr[0]);R(c,22,40,3,1,tr[0]);
+  const cl=[[18,15,12],[9,19,8],[27,19,8],[13,9,8],[23,9,8],[18,5,7],[7,12,5],[29,12,5]].map(([x,y,r])=>[x+(h2(v,x,5)-.5)*2,y+(h2(v,y,6)-.5)*2,r]);
+  const id=c.getImageData(0,0,W,Hh),d=id.data,hx=hexRGB;
+  for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){let best=null,bl=-9;
+    for(const [cx,cy,r] of cl){const dd=Math.hypot(x+.5-cx,y+.5-cy);if(dd<=r){const l=(-(x+.5-cx)*.6-(y+.5-cy)*.8)/r;const e=1-dd/r;const sc=l*1.6+e*.8;if(sc>bl){bl=sc;best=[cx,cy,r,dd,l]}}}
+    if(!best)continue;const [cx,cy,r,dd,l]=best;
+    let ti=Math.round(2+l*1.8);if(dd>r-1.2)ti=Math.min(ti,1);if(y>cy+r*.45)ti-=1;
+    const lx=x%4,ly=y%3,off=((y/3|0)%2)*2,leafc=((x+off)>>2)*5+(y/3|0)*3+v;
+    if(ly===0&&((lx+off)%4)===1)ti+=1;else if(ly===2&&((lx+off)%4)===3)ti-=2;else if(leafc%7===0)ti+=1;
+    if(l>.5&&h2(x,y,v+91)<.25)ti+=1;
+    if(h2(x,y,v+90)<.04)ti=0;
+    ti=Math.max(0,Math.min(5,ti));const [rr,gg,bb]=hx(ramp[ti]),i=(y*W+x)*4;d[i]=rr;d[i+1]=gg;d[i+2]=bb;d[i+3]=255}
+  c.putImageData(id,0,0);outline(cvs,'#061008');return PCACHE[k]=cvs}
+function treeCanvas(v,style){
+  style=style||'lafken';if(CTLEAF[style])return ctTree(v,style);const k='tree'+style+v;if(PCACHE[k])return PCACHE[k];
+  if(style==='koyam2'){const [cvs,c]=mk(24,30);
+    R(c,10,17,4,11,'#5a3a1e');R(c,12,17,2,11,'#3e2612');R(c,9,27,6,1,'#4a2e16');R(c,7,15,4,2,'#5a3a1e');R(c,13,14,4,2,'#5a3a1e');R(c,11,20,1,3,'#7a5230');
+    const lobes=[[7,11,5.5,4.5],[16,10,5.5,4.5],[11.5,6,7,5],[12,12,6,3.5],[5+v%2,7,3.5,3],[18-v%2,6,3.5,3]];
+    for(const [x,y,rx,ry] of lobes)ell(c,x,y+1,rx,ry,'#4a6a1c');
+    for(const [x,y,rx,ry] of lobes)ell(c,x,y,rx-.8,ry-.8,'#6e8e2a');
+    for(const [x,y,rx,ry] of lobes)ell(c,x-1,y-1,rx*.5,ry*.5,'#9ab442');
+    for(let i=0;i<18;i++){const px=2+Math.floor(h2(i,v,61)*20),py=2+Math.floor(h2(i,v,62)*12);if(h2(i,v,63)<.6)R(c,px,py,1,1,h2(i,v,64)<.5?'#c8d468':'#3a5414')}
+    outline(cvs,'#1a2408');return PCACHE[k]=cvs}
+  if(style==='lawal'){const [cvs,c]=mk(20,44);
+    R(c,8,8,4,34,'#7a3a22');R(c,10,8,2,34,'#5a2414');for(let y=10;y<42;y+=2)R(c,8+(y%4?0:1),y,1,1,'#9a5a3a');R(c,6,41,8,2,'#4a2010');
+    for(let i=0;i<7;i++){const y=4+i*4,rx=3+i*.8+(i%2);ell(c,10,y+1,rx+.6,2.2,'#0e2a1c');ell(c,10,y,rx,1.8,'#1c4a30');ell(c,10-rx*.32,y-.4,rx*.46,1.1,'#2e6a44');R(c,10-Math.round(rx)+1,y-1,2,1,'#3a7a52');R(c,10+Math.round(rx)-2,y+1,2,1,'#0e2a1c')}
+    ell(c,10,2,2,2,'#1c4a30');
+    for(let i=0;i<8;i++){const px=3+Math.floor(h2(i,v,91)*14),py=2+Math.floor(h2(i,v,92)*28);if(h2(i,v,93)<.5)R(c,px,py,1,1,'#5a9a6e')}
+    outline(cvs,'#06120a');return PCACHE[k]=cvs}
+  if(style==='pewen'){const [cvs,c]=mk(24,40);
+    R(c,10,10,4,28,'#6a4a30');R(c,12,10,2,28,'#4a3020');for(let y=12;y<38;y+=3)R(c,10,y,4,1,'#5a3a24');R(c,8,37,8,2,'#4a3020');
+    const tiers=[[12,4,11,2.4],[12,8,10,2.2],[12,12,8,2],[12,15,6,1.8]];
+    for(const [x,y,rx,ry] of tiers){ell(c,x,y+1,rx,ry,'#16381f');ell(c,x,y,rx-.6,ry-.5,'#2e6a3a');ell(c,x-rx*.34,y-.7,rx*.44,Math.max(.8,ry*.55),'#3f8a4a');ell(c,x-rx*.5,y-1.1,rx*.2,.7,'#59a85e');R(c,x+Math.round(rx*.4),y,Math.max(1,Math.round(rx*.5)),1,'#1c4428');R(c,x-rx,y-2,2,2,'#2e6a3a');R(c,x+rx-2,y-2,2,2,'#1c4428');R(c,x-rx+1,y-3,1,1,'#4a8a52');R(c,x+rx-2,y-3,1,1,'#2e6a3a')}
+    ell(c,12,2,5,1.6,'#2e6a3a');ell(c,10.5,1.6,2.4,.9,'#3f8a4a');R(c,9,1,6,1,'#4a8a52');
+    for(let i=0;i<10;i++){const px=2+Math.floor(h2(i,v,81)*20),py=1+Math.floor(h2(i,v,82)*15);if(h2(i,v,83)<.5)R(c,px,py,1,1,'#5a9a5e')}
+    outline(cvs,'#0a1a10');return PCACHE[k]=cvs}
+  if(style==='mawida2'){const [cvs,c]=mk(22,34);
+    R(c,9,22,4,10,'#3a2a1a');R(c,11,22,2,10,'#24180e');R(c,8,31,6,1,'#2e2014');R(c,9,25,1,2,'#4a6a3a');R(c,12,28,1,2,'#4a6a3a');
+    const tiers=[[11,20,9,4],[11,15,8,4],[11,10,6.5,4],[11,5.5,4.5,3.5],[11,2.5,2.5,2]];
+    for(const [x,y,rx,ry] of tiers){ell(c,x,y+1,rx,ry,'#123a2e');ell(c,x-.5,y,rx-.8,ry-.9,'#1e5a44');ell(c,x-2,y-1,rx*.45,ry*.45,'#2e7a5a')}
+    for(let i=0;i<12;i++){const px=3+Math.floor(h2(i,v,71)*16),py=3+Math.floor(h2(i,v,72)*20);if(h2(i,v,73)<.5)R(c,px,py,1,1,'#5aa078')}
+    outline(cvs,'#06140e');return PCACHE[k]=cvs}
+  const [cvs,c]=mk(20,26);
+  R(c,8,17,4,7,'#6a4020');R(c,10,17,2,7,'#4a2a12');R(c,7,23,6,1,'#5a3418');
+  ell(c,10,9.5,9.5,8.5,'#1c5c24');ell(c,9.5,9,8.2,7.4,'#287828');ell(c,8.5,7.5,6,5,'#40983c');
+  for(let i=0;i<14;i++){const an=i/14*Math.PI*2;R(c,9.5+Math.cos(an)*5.6,8.5+Math.sin(an)*4.6,1,1,'#88d070')}
+  ell(c,7,5.5,2,1.5,'#a8e088');R(c,12,12,3,1,'#14401c');R(c,4,11,2,1,'#14401c');
+  outline(cvs,'#0c200c');return PCACHE[k]=cvs}
+function rockCanvas(v){
+  const k='rock'+v;if(PCACHE[k])return PCACHE[k];const [cvs,c]=mk(16,14);
+  ell(c,8,8,7,5.5,'#686878');ell(c,7,7,5.5,4,'#9898a8');ell(c,5,5,2,1.4,'#d0d0dc');R(c,10,10,3,1,'#484858');R(c,2,9,2,1,'#484858');
+  outline(cvs,'#202028');return PCACHE[k]=cvs}
+function rukaCanvas(bw,bh){
+  const k='ruka'+bw+'x'+bh;if(PCACHE[k])return PCACHE[k];
+  const W0=bw*16,H0=bh*16,ox=2,oy=10,[cvs,c]=mk(W0+4,H0+12),cx=ox+W0/2;
+  const wallTop=oy+H0-12,wallBot=oy+H0-1;
+  for(let x=ox+4;x<ox+W0-4;x++)for(let y=wallTop;y<wallBot;y++)R(c,x,y,1,1,(x%2)?'#8a6a40':'#6e5230');
+  R(c,ox+4,wallTop+5,W0-8,1,'#4a3418');R(c,ox+3,wallBot-1,W0-6,2,'#5a3a1e');
+  R(c,cx-4,wallTop+1,8,wallBot-wallTop-1,'#140a04');R(c,cx-5,wallTop,1,wallBot-wallTop,'#6a4424');R(c,cx+4,wallTop,1,wallBot-wallTop,'#6a4424');R(c,cx-3,wallTop+1,3,5,'#a07850');
+  const top=oy-8,eave=wallTop+2,rw=W0/2+1,dcy=eave-6,dry=dcy-top;
+  const TH=['#f0cc78','#d4a850','#b08434','#8a6424'];
+  for(let y=top;y<=eave;y++){let half=rw;if(y<dcy){const t=(dcy-y)/dry;half=rw*Math.pow(Math.max(0,1-Math.pow(t,2.2)),1/2.2)}
+    const v=(y-top)/(eave-top);
+    for(let x=Math.round(cx-half);x<Math.round(cx+half);x++){
+      let ti=v<.25?0:v<.55?1:v<.85?2:3;const xr=(x-(cx-half))/(2*half);if(xr>.78&&ti<3)ti++;if(xr<.18&&ti>0&&v<.7)ti--;
+      if((y-top+((x>>1)%2))%4===0)ti=Math.min(3,ti+1);
+      R(c,x,y,1,1,TH[ti])}}
+  for(let x=Math.round(cx-rw);x<Math.round(cx+rw);x++){const len=1+Math.floor(h2(x,9,44)*3);R(c,x,eave,1,len,(x%2)?'#8a6424':'#6a4818')}
+  ell(c,cx,top+2,W0*.18,2,'#c89a48');R(c,cx-2,top+1,4,2,'#3a2410');
+  outline(cvs,'#2a1808');
+  return PCACHE[k]={cvs,ox,oy,smoke:[cx-ox,top-oy+1]};
+}
+
+/* ============================================================
+   NODNARB · ground
+   The ground is not drawn tile by tile: every pixel is computed from the kind of ground under it and the kinds
+   around it, the way the games do it (src/mapstate.js, gpix): grass in dithered ramps with tufts and flowers,
+   paths and sand that meet the grass along a ragged line, water with a dark rim, foam, depth and moving
+   glints, cliffs lit from above, slab floors. So a map of plain letters comes out without square edges.
+
+   Colours come from a palette with the games' own keys, so their palettes port as they are:
+     G0-G3 grass (dark to light)   S0-S3 sand   W0-W3, WF water and foam   D1-D3 path   C0-C3, CD stone and floor
+     X0-X4 indoor wall (base, light, mid, dark, darkest)   FW, FY, FR flowers
+   NB.addPalettes({name:{G1:'#...'}}); a map takes one with pal:'name' (or pal:{...} directly).
+
+   A tile kind says which ground lies under it with g: 'g' grass, 't' tall grass, 'p' path, 's' sand, 'w' water,
+   'r' rock, 'f' floor, 'x' indoor wall. A tile without g stands on the map's floor.
+   ============================================================ */
+const PL0={G0:'#18481c',G1:'#307c34',G2:'#48a048',G3:'#80c868',S0:'#b08848',S1:'#d8b878',S2:'#ecd498',S3:'#f8ecc0',
+  W0:'#182060',W1:'#2c4c9c',W2:'#4068b8',W3:'#6890d8',WF:'#a8c8f8',D1:'#a87848',D2:'#c89860',D3:'#e0bc80',
+  C0:'#201810',C1:'#3c2c20',C2:'#5a4430',C3:'#78604a',CD:'#4a3828',X0:'#6a4a26',X1:'#9a7444',X2:'#84603a',X3:'#3a2812',X4:'#140c04',
+  FW:'#f8f8f8',FY:'#f8d848',FR:'#e85868'};
+let PL={};NB.palettes={};NB.addPalettes=o=>Object.assign(NB.palettes,o);
+function applyPal(m){const p=m&&(typeof m.pal==='string'?NB.palettes[m.pal]:m.pal)||{};PL={};for(const k in PL0)PL[k]=hexRGB(p[k]||PL0[k])}
+applyPal(null);
+const rgb=a=>'rgb('+Math.round(a[0])+','+Math.round(a[1])+','+Math.round(a[2])+')';
+let GT=null,WD=null,GROUND=null,WATERF=[];
+const gAt=(x,y)=>(x<0||y<0||x>=M.w||y>=M.h)?null:GT[y][x];
+function edgeDist(tx,ty,lx,ly,pred){let d=99;const E=15.5;
+  if(pred(gAt(tx-1,ty)))d=Math.min(d,lx+.5);if(pred(gAt(tx+1,ty)))d=Math.min(d,E-lx);
+  if(pred(gAt(tx,ty-1)))d=Math.min(d,ly+.5);if(pred(gAt(tx,ty+1)))d=Math.min(d,E-ly);
+  if(d<99)return d;
+  if(pred(gAt(tx-1,ty-1)))d=Math.min(d,Math.hypot(lx+.5,ly+.5));if(pred(gAt(tx+1,ty-1)))d=Math.min(d,Math.hypot(E-lx,ly+.5));
+  if(pred(gAt(tx-1,ty+1)))d=Math.min(d,Math.hypot(lx+.5,E-ly));if(pred(gAt(tx+1,ty+1)))d=Math.min(d,Math.hypot(E-lx,E-ly));
+  return d}
+const isLand=g=>g!==null&&g!=='w',isWater=g=>g==='w',isGrassy=g=>g==='g'||g==='t',isOpen=g=>g!==null&&g!=='r'&&g!=='x';
+/* grass: a six-step ramp chosen by two layers of noise and dithered; tufts; now and then a flower (the games' ctGrass) */
+function ctGrass(gx,gy){
+  let n=vnoise(gx,gy,44,5)*.75+vnoise(gx,gy,14,6)*.25;n=Math.max(0,Math.min(1,(n-.22)/.56));
+  const ramp=[lerp3(PL.G0,PL.G1,.35),PL.G1,lerp3(PL.G1,PL.G2,.5),PL.G2,lerp3(PL.G2,PL.G3,.4),lerp3(PL.G2,PL.G3,.7)];
+  let col=ditherRamp(ramp,n,gx,gy);
+  const cx=gx>>2,cy=gy>>2;if(h2(cx,cy,41)<.16){const lx=gx&3,ly=gy&3;if((lx===1&&ly<3)||(lx===2&&ly===1))col=lerp3(col,PL.G3,.6);else if(lx===1&&ly===3)col=lerp3(col,PL.G0,.5)}
+  if(h2(gx>>4,gy>>4,11)<.07){const fx=3+Math.floor(h2(gx>>4,gy>>4,12)*10),fy=3+Math.floor(h2(gx>>4,gy>>4,13)*10),dx=(gx&15)-fx,dy=(gy&15)-fy;if(dx===0&&dy===0)return PL.FY;if(Math.abs(dx)+Math.abs(dy)===1)return PL.FW}
+  return col}
+/* tall grass: blades four pixels high with light tips, thinning out toward its edge */
+function tallGrass(gx,gy,tx,ty,lx,ly){
+  const base=ctGrass(gx,gy),de=edgeDist(tx,ty,lx,ly,g=>g!==null&&g!=='t');
+  if(de<1.5+vnoise(gx,gy,6,72)*3)return base;
+  const row=Math.floor((gy+((gx>>1)%2)*2)/5),v=(gy+((gx>>1)%2)*2)%5,b=h2(gx,row,71);
+  if(b<.62){if(v===0)return lerp3(PL.G3,b<.08?PL.FY:[255,255,255],b<.08?.5:.22);if(v<4)return b<.3?PL.G1:lerp3(PL.G0,PL.G1,.3)}
+  return lerp3(base,PL.G0,.5)}
+function wdep(gx,gy){const fx=(gx-8)/16,fy=(gy-8)/16,x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0;
+  const Wv=(x,y)=>{x=Math.max(0,Math.min(M.w-1,x));y=Math.max(0,Math.min(M.h-1,y));return WD[y][x]};
+  return ((Wv(x0,y0)*(1-ax)+Wv(x0+1,y0)*ax)*(1-ay)+(Wv(x0,y0+1)*(1-ax)+Wv(x0+1,y0+1)*ax)*ay)*16-8}
+/* the colour of ground pixel (gx,gy) at water frame f */
+function gpix(gx,gy,f,gov){
+  const tx=gx>>4,ty=gy>>4,lx=gx&15,ly=gy&15,g=gov||GT[ty][tx];
+  if(g==='w'){
+    let dl=edgeDist(tx,ty,lx,ly,isLand);
+    if(dl<12)dl-=.4+vnoise(gx,gy,9,93)*2.6;                     // a ragged shore instead of a ruler-straight one
+    if(dl<0){let lg=null,bd=99;const E=15.5;                     // the land reaches into the water tile, never the other way
+      for(const [dx,dy,d] of [[-1,0,lx+.5],[1,0,E-lx],[0,-1,ly+.5],[0,1,E-ly],[-1,-1,Math.hypot(lx+.5,ly+.5)],[1,-1,Math.hypot(E-lx,ly+.5)],[-1,1,Math.hypot(lx+.5,E-ly)],[1,1,Math.hypot(E-lx,E-ly)]]){
+        const q=gAt(tx+dx,ty+dy);if(isLand(q)&&d<bd){bd=d;lg=q}}
+      if(lg&&dl>-1.3&&(lg==='g'||lg==='t'||lg==='p'))return PL.S1;
+      return gpix(gx,gy,f,lg==='g'||lg==='t'||lg==='s'||lg==='p'?(lg==='t'?'g':lg):'g')}
+    if(dl<1)return PL.W0;
+    if(dl<2.2+(((gx>>1)+f)%3===0?1:0))return PL.WF;
+    if(dl<3.6)return PL.W3;
+    let dep=dl<90?dl:wdep(gx,gy);dep+=Math.sin(gx*.09+gy*.05)*1.6+Math.sin(gx*.031-gy*.07)*2;
+    const T=[lerp3(PL.W3,PL.WF,.2),PL.W3,lerp3(PL.W3,PL.W2,.6),PL.W2,lerp3(PL.W2,PL.W1,.6),PL.W1];
+    let ti=dep<6?0:dep<10?1:dep<16?2:dep<24?3:dep<34?4:5;
+    const nb=[6,10,16,24,34][ti];if(ti<5&&nb-dep<1.4&&((gx+gy)&1)===0)ti++;
+    let col=T[ti];
+    const ph=f*2.094,w1=Math.sin(gx*.21+gy*.62+ph)+Math.sin(gx*.07-gy*.33+ph*.5+1.3);
+    if(w1>1.62)col=lerp3(col,PL.WF,.6);else if(w1>1.45&&(gx&1))col=lerp3(col,PL.WF,.35);else if(w1<-1.6)col=lerp3(col,PL.W0,.35);
+    const u=(gx+f*3+((gy>>3)%2)*6)%14,v=gy%9;
+    if(ti<=2&&((v===3&&(u===0||u===3))||(v===4&&(u===1||u===2))))col=lerp3(col,[220,236,255],.6);
+    if(h2(gx>>2,gy,f+50)<.012)return[236,246,255];
+    return col}
+  /* broad dappled light over open ground, as under passing clouds */
+  const dp=vnoise(gx,gy,38,81)*.7+vnoise(gx,gy,13,82)*.3,dap=M.indoor?0:dp>.62?.1:dp>.56&&((gx+gy)&1)?.05:dp<.3?-.06:0;
+  const AO=c=>dap?[c[0]*(1-dap),c[1]*(1-dap)*.99,Math.min(255,c[2]*(1-dap)*1.04)]:c;
+  if(g==='g')return AO(ctGrass(gx,gy));
+  if(g==='t')return AO(tallGrass(gx,gy,tx,ty,lx,ly));
+  if(g==='p'||g==='s'){
+    const dg=gov?99:edgeDist(tx,ty,lx,ly,isGrassy),thr=-1.5+vnoise(gx,gy,11,95)*5.5+vnoise(gx,gy,4,96)*1.5+1;
+    if(dg<thr-1)return AO(ctGrass(gx,gy));if(dg<thr)return AO(PL.G0);
+    if(dg<thr+5&&h2(gx,gy,97)<.035)return AO(h2(gx,gy,98)<.5?PL.G1:PL.G2);          // stray tufts
+    const dw=gov?99:edgeDist(tx,ty,lx,ly,isWater);
+    if(g==='s'){if(dw<2+vnoise(gx,gy,15,93)*3)return AO(PL.S1);
+      return AO(ditherRamp([PL.S1,lerp3(PL.S1,PL.S2,.5),PL.S2,lerp3(PL.S2,PL.S3,.5)],vnoise(gx,gy,14,21)*.6+vnoise(gx,gy,5,22)*.4,gx,gy))}
+    if(dw<2)return AO(lerp3(PL.D1,PL.C1,.3));
+    if(h2(gx>>1,gy>>1,8)<.035)return AO((gy&1)?PL.D1:lerp3(PL.D3,[255,255,255],.25));    // pebbles
+    return AO(ditherRamp([PL.D1,lerp3(PL.D1,PL.D2,.5),PL.D2,lerp3(PL.D2,PL.D3,.5),PL.D3],vnoise(gx,gy,12,31)*.7+vnoise(gx,gy,4,32)*.3,gx,gy))}
+  if(g==='r'){   // rock: a lit top where open ground lies above, a dark face where it lies below, cracks between
+    const up=isOpen(gAt(tx,ty-1)),dn=isOpen(gAt(tx,ty+1)),lf=isOpen(gAt(tx-1,ty)),rt=isOpen(gAt(tx+1,ty));
+    const n=vnoise(gx,gy,9,51)*.6+vnoise(gx,gy,3,52)*.4;
+    let col=ditherRamp([PL.C1,lerp3(PL.C1,PL.C2,.5),PL.C2,lerp3(PL.C2,PL.C3,.5),PL.C3],n,gx,gy);
+    const rag=Math.floor(vnoise(gx,gy,5,53)*3);
+    if(dn&&ly>=9-rag){col=lerp3(PL.C0,PL.C1,ly>=14?.1:.6);if((gx+Math.floor(h2(gx>>2,ty,54)*3))%5===0&&ly<14)col=PL.C0}
+    else if(up&&ly<=1+rag)col=lerp3(PL.C3,[255,255,255],ly===0?.28:.12);
+    else if(h2(gx>>3,gy>>3,55)<.3){const u=gx&7,v=gy&7;if(u===v||(u+v===6&&h2(gx>>3,gy>>3,56)<.5))col=PL.C1}
+    if((lf&&lx===0)||(rt&&lx===15))col=lerp3(col,PL.C0,rt?.6:.25);
+    if(h2(gx,gy,57)<.012)col=PL.C3;
+    return col}
+  if(g==='f'){   // slab floor (the games' '_'): joints, a light and a dark edge on every slab, a shadow under a wall
+    const u=gx%8,v=gy%8;
+    let col=(u===7||v===7)?PL.C1:(u===0||v===0)?PL.C3:(h2(gx>>3,gy>>3,4)<.25?PL.CD:PL.C2);
+    const a=gAt(tx,ty-1);if((a==='x'||a==='r')&&ly<5)col=lerp3(col,[10,6,4],ly<3?.45:.22);
+    return col}
+  if(g==='x'){   // indoor wall: a dark top, and a face of posts and boards where the room lies below
+    const face=gAt(tx,ty+1)==='f',up=gAt(tx,ty-1);
+    if(!face)return ((gx>>2)+(gy>>2))%2&&(gx%4===0||gy%4===0)?PL.X3:PL.X4;
+    if(ly<2)return ly===0?PL.X1:PL.X2;
+    if(ly>13)return PL.X3;
+    if(gx%8===0)return PL.X3;if(gx%8===1)return PL.X1;
+    return (ly%4===0)?PL.X3:((gx>>3)+(ly>>2))%2?PL.X0:PL.X2}
+  return [0,0,0]}
+/* paint the whole ground once per map; water gets three frames */
+function buildGround(){
+  applyPal(M);const w=M.w*T,h=M.h*T;
+  GT=grid.map(r=>r.map(ch=>{const t=NB.tiles[ch]||{};if(t.g)return t.g;const u=NB.tiles[t.under||M.floor]||{};return u.g||(NB.tiles[M.floor]||{}).g||'g'}));
+  /* how far each water tile is from land, in tiles: the depth of lakes and sea */
+  WD=GT.map(r=>r.map(g=>g==='w'?99:0));
+  for(let pass=0;pass<12;pass++){let ch=false;for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){if(WD[y][x]===0)continue;let m=99;
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=M.w||yy>=M.h)continue;m=Math.min(m,WD[yy][xx]+1)}
+      if(m<WD[y][x]){WD[y][x]=m;ch=true}}if(!ch)break}
+  for(const r of WD)for(let i=0;i<r.length;i++)if(r[i]===99)r[i]=6;
+  const [cv,c]=mk(w,h),id=c.createImageData(w,h),d=id.data;let water=false;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
+  c.putImageData(id,0,0);GROUND=cv;WATERF=[];
+  if(water)for(let f=1;f<3;f++){const [wc,wx]=mk(w,h),wi=wx.createImageData(w,h),wd=wi.data;
+    for(let ty=0;ty<M.h;ty++)for(let tx=0;tx<M.w;tx++){if(GT[ty][tx]!=='w')continue;
+      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
+    wx.putImageData(wi,0,0);WATERF.push(wc)}}
+
+/* ============================================================
    NODNARB · art
    Pictures come from the game pack. In the source a pack names a file ('art/dog.png'); the build puts every
    picture into content-named files under www/a/ (so an update downloads only what changed) and the engine looks
@@ -476,102 +814,97 @@ NB.art={imgs:{},sheets:{},
   /* a walking sheet: rows are directions, columns are steps.
      NB.art.sheet('dog',{src:'art/dog.png',fw:16,fh:16,rows:['down','left','right','up'],frames:4,scale:1}) */
   sheet(id,o){this.sheets[id]=Object.assign({fw:16,fh:24,rows:['down','left','right','up'],frames:4,scale:1},o);this.img(o.src)}};
-/* draw a person or creature with its feet on the bottom middle of tile (px,py) */
+/* draw a person or creature standing on tile (px,py) */
 function drawActor(c,e,px,py){
-  const sh=e.sheet&&NB.art.sheets[e.sheet],step=e.moving?Math.floor(frame/8):0;
-  c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(px+8,py+15,6,2.5,0,0,6.283);c.fill();
+  const sh=e.sheet&&NB.art.sheets[e.sheet],step=e.moving?Math.floor(frame/8):0;px=Math.round(px);py=Math.round(py);
   if(sh&&NB.art.ready(sh.src)){const im=NB.art.img(sh.src),r=Math.max(0,sh.rows.indexOf(e.dir||'down')),f=step%sh.frames,w=sh.fw*sh.scale,h=sh.fh*sh.scale;
+    if(!e.ghost)ell(c,px+8,py+15,Math.min(8,w*.4),2.4,'rgba(0,10,20,.3)');
     c.drawImage(im,f*sh.fw,r*sh.fh,sh.fw,sh.fh,Math.round(px+8-w/2),Math.round(py+16-h),w,h);return}
-  if(e.kind==='foe'&&!e.look){   // a foe with no picture: a small shadow creature in its colour
-    const d=NB.foes[e.party[0]]||{},big=e.boss?4:0,X=Math.round(px)+2-big/2,Y=Math.round(py)+2-big+(d.fly?-6:0)+(Math.floor(frame/12)%2),w=12+big,h=12+big;
-    c.fillStyle='#140e18';c.fillRect(X-1,Y+2,w+2,h-2);c.fillRect(X+1,Y-1,w-2,h);c.fillStyle=d.color||'#5a3a7a';c.fillRect(X,Y+2,w,h-3);c.fillRect(X+2,Y,w-4,h-1);
-    c.fillStyle='#fff';c.fillRect(X+3,Y+4,2,2);c.fillRect(X+w-5,Y+4,2,2);c.fillStyle=d.eye||'#e83848';c.fillRect(X+4,Y+5,1,1);c.fillRect(X+w-4,Y+5,1,1);return}
-  drawFigure(c,Math.round(px),Math.round(py-8),e.look||{},e.dir||'down',step)}
-/* the built-in 16x24 pixel figure. look: {skin,hair,top,bottom,trim,band,long:1 (long hair),dress:1} */
-const FIGC={};
-function drawFigure(c,x,y,look,dir,step){
-  const key=JSON.stringify(look)+dir+(step%4);let cvs=FIGC[key];
-  if(!cvs){const [cv2,g]=mk(16,24);cvs=FIGC[key]=cv2;
-    const sk=look.skin||'#c98a5a',hr=look.hair||'#1c1410',tp=look.top||'#3a5a9a',bt=look.bottom||'#2a2a3a',tr=look.trim||'#e8d49a',bd=look.band,R=(col,a,b,w,h)=>{g.fillStyle=col;g.fillRect(a,b,w,h)};
-    const s=step%4,bob=s===1||s===3?1:0,side=dir==='left'||dir==='right',back=dir==='up';
-    // legs
-    const lf=s===1?1:0,rf=s===3?1:0;
-    if(look.dress){R(bt,4,15+bob,8,6);R('#00000033',4,20+bob,8,1);R(sk,5,21,2,2-lf);R(sk,9,21,2,2-rf)}
-    else{R(bt,5,16+bob,2,6-lf-bob);R(bt,9,16+bob,2,6-rf-bob);R('#1a1410',5,22-lf,2,1);R('#1a1410',9,22-rf,2,1)}
-    // body
-    R(tp,4,9+bob,8,7);R(tr,4,15+bob,8,1);R('#00000022',4,9+bob,1,7);
-    // arms
-    if(side){R(tp,7,10+bob,2,5);R(sk,7,15+bob,2,1)}else{R(tp,3,10+bob,1,5-(s===1?1:0));R(tp,12,10+bob,1,5-(s===3?1:0));R(sk,3,14+bob,1,1);R(sk,12,14+bob,1,1)}
-    // head
-    R(sk,5,2+bob,6,7);R(hr,4,1+bob,8,3);
-    if(back){R(hr,4,1+bob,8,7)}else if(side){const fx=dir==='left'?4:9;R(hr,dir==='left'?7:4,3+bob,5,4);R('#1a1410',fx+(dir==='left'?1:0),5+bob,1,1)}
-    else{R(hr,4,3+bob,1,3);R(hr,11,3+bob,1,3);R('#1a1410',6,5+bob,1,1);R('#1a1410',9,5+bob,1,1)}
-    if(look.long)R(hr,back?4:(dir==='left'?9:4),4+bob,back?8:(side?3:1),7),!side&&!back&&R(hr,11,4+bob,1,7);
-    if(bd)R(bd,4,3+bob,8,1);
-    // outline: one dark pixel around the whole figure, as the games' sprites have
-    const id=g.getImageData(0,0,16,24),d=id.data,o=new Uint8ClampedArray(d),A=(px,py)=>px<0||py<0||px>15||py>23?0:o[(py*16+px)*4+3];
-    for(let py=0;py<24;py++)for(let px=0;px<16;px++){const i=(py*16+px)*4;if(!o[i+3]&&(A(px-1,py)||A(px+1,py)||A(px,py-1)||A(px,py+1))){d[i]=20;d[i+1]=14;d[i+2]=24;d[i+3]=255}}
-    g.putImageData(id,0,0)}
-  c.drawImage(cvs,x,y)}
+  if(e.kind==='foe'&&!e.look){   // a foe with no picture: the engine's shadow creature in its colour
+    const d=NB.foes[e.party[0]]||{},sz=e.boss?26:18,cv2=foeCanvas(d.color||'#5a3a7a',sz,d.eye,Math.floor(frame/10)%2,false);
+    ell(c,px+8,py+15,sz*.38,2.4,'rgba(0,10,20,.3)');c.drawImage(cv2,px+8-sz/2,py+15-sz+(d.fly?-5+Math.round(Math.sin(frame/14)*2):0));return}
+  const s=personSprite(e.look,e.dir||'down',e.moving?step%4:0,false,e.tn,e.ey,e.hr);
+  if(!e.ghost)ell(c,px+9,py+15,7,2.4,'rgba(0,10,20,.3)');c.drawImage(s,px-1,py+16-s.height)}
+/* the engine's stand-in foe, any size: a hooded shadow with ragged hem, cel-shaded and outlined */
+function foeCanvas(col,sz,eye,fr,white){
+  const key='foe'+col+sz+(eye||'')+fr+(white?'w':'');if(PCACHE[key])return PCACHE[key];
+  const [cv2,c]=mk(sz,sz),w=sz,h=sz,cx=w/2;
+  ell(c,cx,h*.4,w*.4,h*.36,col);R(c,cx-w*.4,h*.4,w*.8,h*.42,col);
+  ell(c,cx-w*.24,h*.12,w*.1,h*.12,col);ell(c,cx+w*.24,h*.12,w*.1,h*.12,col);              // two tufts
+  const n=Math.max(3,Math.round(w/6));for(let i=0;i<n;i++){const x0=cx-w*.4+i*(w*.8/n),len=h*.1+((i+fr)%2)*h*.07;R(c,x0+1,h*.8,Math.max(1,w*.8/n-1),len,col)}   // ragged hem
+  cel(cv2,1.1);
+  const ex=Math.max(2,Math.round(w*.12)),ey=Math.round(h*.36),eh=Math.max(2,Math.round(h*.1));
+  R(c,cx-w*.2-ex/2,ey,ex,eh,'#ffffff');R(c,cx+w*.2-ex/2,ey,ex,eh,'#ffffff');R(c,cx-w*.2,ey+eh/2,Math.max(1,ex/2),Math.max(1,eh/2),eye||'#e83848');R(c,cx+w*.2,ey+eh/2,Math.max(1,ex/2),Math.max(1,eh/2),eye||'#e83848');
+  if(sz>=24)R(c,cx-w*.1,h*.58,w*.2,Math.max(1,h*.04),'#140e18');
+  outline(cv2,'#140e18');
+  if(white){c.globalCompositeOperation='source-atop';c.fillStyle='#fff';c.fillRect(0,0,w,h);c.globalCompositeOperation='source-over'}
+  return PCACHE[key]=cv2}
 
 /* ============================================================
    NODNARB · tiles
-   A map is rows of characters; each character is a tile kind registered here. The engine ships a small default
-   set that keeps the letters the games already use ('.' grass, '=' path, '~' water, 'T' tree, 'F' kütral,
-   'C' chest, 'I' sign, 'B' block, 'O' plate, 'G' gate, 'L' locked door, 'S' stairs, 'k' key). A pack adds its
-   own or repaints these with NB.tile(ch,{...}):
+   A map is rows of characters; each character is a tile kind registered here. The engine ships a default set
+   that keeps the letters the games already use. A pack adds its own or changes these with NB.tile(ch,{...}):
      walk   can be stepped on
-     paint(g,px,py,x,y)   drawn once into the map's ground picture
-     top(g,px,py,x,y)     drawn once into the picture that goes over the people (tree crowns, roofs)
-     anim(c,px,py,f,x,y)  drawn every frame (water, fire)
-     under  the tile painted beneath this one (default: the map's floor)
+     g      the ground under it, painted by ground.js: 'g' grass, 't' tall grass, 'p' path, 's' sand, 'w' water,
+            'r' rock, 'f' floor, 'x' indoor wall (none: the map's floor)
+     paint(c,px,py,x,y)   drawn once onto the ground (flat things: a plate, stairs, a shadow)
+     prop(x,y,frame)      a canvas that stands on the tile and is drawn in depth order with the people
+                          (a tree, a chest, a block); may change with the frame (fire)
      act(x,y)   the player presses A facing it      step(x,y)  the player lands on it
      bump(x,y,dx,dy)  the player walks into it (return true if the engine should do nothing more)
-     img    a picture from the pack instead of paint: {src:'art/tiles.png',sx,sy} (16x16)
+     img    a picture from the pack instead: {src:'art/tiles.png',sx,sy} (16x16, drawn onto the ground)
+   Default letters:  . grass   , tall grass   = path   : sand   ~ water   # rock   T tree   _ floor   W indoor wall
+     R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
+     B block   O plate   G gate   L locked door   S stairs   k key
    ============================================================ */
 NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o)};
 const tileAt=(x,y)=>inB(x,y)?NB.tiles[grid[y][x]]||NB.tiles['?']:null;
+/* a small object drawn once and kept: obj('name',w,h,c=>{...},outlineColour) */
+function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]=mk(w,h);fn(c);if(shade)cel(cv,shade);if(ol)outline(cv,ol);return PCACHE[key]=cv}
 (function(){
-  const R=(g,col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
-  const speck=(g,px,py,x,y,cols,n,seed)=>{for(let i=0;i<n;i++){const a=Math.floor(h2(x*31+i,y*17,seed)*16),b=Math.floor(h2(x*13,y*29+i,seed+1)*16);R(g,cols[i%cols.length],px+a,py+b,1,1)}};
-  const pal=()=>Object.assign({g1:'#307c34',g2:'#48a048',g3:'#80c868',d1:'#a87848',d2:'#c89860',d3:'#e0bc80',w1:'#2c4c9c',w2:'#4068b8',w3:'#6890d8',wf:'#a8c8f8',
-    r1:'#3c2c20',r2:'#5a4430',r3:'#78604a',f1:'#54381c',f2:'#74542e',f3:'#8a6a44'},(typeof M!=='undefined'&&M&&M.pal)||{});
-  NB.pal=pal;
-  NB.tile('?',{walk:false,paint(g,px,py){R(g,'#f0f',px,py,16,16)}});
-  NB.tile('.',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.g2,px,py,16,16);speck(g,px,py,x,y,[p.g1,p.g3,p.g1],9,3)}});
-  NB.tile(',',{walk:true,under:'.',paint(g,px,py,x,y){const p=pal();for(let i=0;i<4;i++){const a=2+Math.floor(h2(x+i,y,5)*11),b=3+Math.floor(h2(x,y+i,6)*10);R(g,p.g1,px+a,py+b,1,3);R(g,p.g3,px+a+1,py+b-1,1,3)}
-    if(h2(x,y,7)<.35){const a=3+Math.floor(h2(x,y,8)*9),b=3+Math.floor(h2(x,y,9)*9);R(g,h2(x,y,10)<.5?'#f8d848':'#f8f8f8',px+a,py+b,2,2)}}});
-  NB.tile('=',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.d2,px,py,16,16);speck(g,px,py,x,y,[p.d1,p.d3,p.d3],8,11)}});
-  NB.tile('~',{walk:false,paint(g,px,py){R(g,pal().w2,px,py,16,16)},anim(c,px,py,f,x,y){const p=pal(),t=Math.floor(f/20);
-    for(let i=0;i<3;i++){const a=Math.floor(h2(x+i,y,20+(t+i)%4)*12),b=2+i*5+Math.floor(h2(x,y+i,21)*2);R(c,i%2?p.w3:p.wf,px+a,py+b,4,1)}R(c,p.w1,px+((t+x*3)%16),py+15,3,1)}});
-  NB.tile('#',{walk:false,paint(g,px,py,x,y){const p=pal();R(g,p.r2,px,py,16,16);R(g,p.r3,px+1,py+1,14,6);R(g,p.r1,px,py+15,16,1);R(g,p.r1,px+Math.floor(h2(x,y,30)*10)+2,py+8,1,6);speck(g,px,py,x,y,[p.r1,p.r3],5,31)}});
-  NB.tile('T',{walk:false,under:'.',paint(g,px,py){R(g,'rgba(0,0,0,.25)',px+2,py+12,12,3);R(g,'#5a3a1c',px+6,py+6,4,9);R(g,'#3c2410',px+6,py+6,1,9)},
-    top(g,px,py,x,y){const p=pal(),R2=(c,a,b,w,h)=>R(g,c,px+a,py+b,w,h);R2(p.g1,1,-6,14,14);R2(p.g2,2,-8,12,13);R2(p.g3,4,-7,6,4);R2(p.g1,3,3,3,2);if(h2(x,y,40)<.3)R2('#e85868',9,-2,2,2)}});
-  NB.tile('_',{walk:true,paint(g,px,py,x,y){const p=pal();R(g,p.f2,px,py,16,16);R(g,p.f1,px,py+7,16,1);R(g,p.f1,px,py+15,16,1);R(g,p.f1,px+(y%2?4:12),py,1,7);R(g,p.f1,px+(y%2?12:4),py+8,1,7);speck(g,px,py,x,y,[p.f3],3,50)}});
-  NB.tile('W',{walk:false,paint(g,px,py){const p=pal();R(g,p.r1,px,py,16,16);R(g,p.r2,px,py+2,16,10);R(g,p.r3,px,py+2,16,1)}});
-  NB.tile('R',{walk:false,paint(g,px,py,x,y){R(g,'#b89040',px,py,16,16);for(let i=0;i<4;i++)R(g,i%2?'#8a6a28':'#d8b060',px,py+i*4+(x%2),16,1);R(g,'#6a4a18',px+((x*5)%13),py,1,16)}});
-  NB.tile('D',{walk:false,under:'R',paint(g,px,py){R(g,'#2a1808',px+3,py+2,10,14);R(g,'#4a2c10',px+4,py+3,8,13);R(g,'#1a0e04',px+5,py+5,6,11)},
-    bump(x,y,dx,dy){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
-  NB.tile('F',{walk:false,paint(g,px,py){R(g,'#4a4a4a',px+2,py+11,12,4);R(g,'#2a2a2a',px+3,py+12,10,2);R(g,'#5a3a1c',px+3,py+9,10,2)},
-    anim(c,px,py,f){const t=Math.floor(f/6)%3;R(c,'#f86018',px+5,py+3+t,6,7-t);R(c,'#ffb040',px+6,py+5+(t%2),4,5);R(c,'#fff0a0',px+7,py+7,2,3)},
-    act(){savePoint()}});
-  NB.tile('C',{walk:false,paint(g,px,py){R(g,'#6a4418',px+2,py+5,12,10);R(g,'#8a5c24',px+2,py+5,12,4);R(g,'#e2c27a',px+2,py+9,12,1);R(g,'#e2c27a',px+7,py+8,2,3);R(g,'#2a1808',px+2,py+14,12,1)},
-    act(x,y){openChest(x,y)}});
-  NB.tile('c',{walk:false,paint(g,px,py){R(g,'#6a4418',px+2,py+8,12,7);R(g,'#1a0e04',px+3,py+8,10,3);R(g,'#8a5c24',px+2,py+3,12,3);R(g,'#2a1808',px+2,py+14,12,1)},
-    act(){say(TL('chestEmpty'))}});
-  NB.tile('I',{walk:false,paint(g,px,py){R(g,'#5a3a1c',px+7,py+8,2,7);R(g,'#c89860',px+2,py+2,12,7);R(g,'#5a3a1c',px+2,py+2,12,1);R(g,'#5a3a1c',px+2,py+8,12,1);R(g,'#7a5a30',px+4,py+4,8,1);R(g,'#7a5a30',px+4,py+6,6,1)},
+  const shadow=(c,px,py,rx,ry)=>ell(c,px+8,py+14,rx||7,ry||2.5,'rgba(0,10,20,.28)');
+  NB.tile('?',{walk:false,paint(c,px,py){R(c,px,py,16,16,'#f0f')}});
+  NB.tile('.',{walk:true,g:'g'});NB.tile(',',{walk:true,g:'t'});NB.tile('=',{walk:true,g:'p'});NB.tile(':',{walk:true,g:'s'});
+  NB.tile('~',{walk:false,g:'w'});NB.tile('#',{walk:false,g:'r'});NB.tile('_',{walk:true,g:'f'});NB.tile('W',{walk:false,g:'x'});
+  NB.tile('T',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+21,11,4,'rgba(0,10,20,.3)')},
+    prop(x,y){return treeCanvas(Math.floor(h2(x,y,40)*3),M.tree||'lafken')},drop:10});
+  NB.tile('R',{walk:false,g:'g'});
+  NB.tile('D',{walk:false,g:'g',
+    bump(x,y){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
+  NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},
+    prop(x,y,f){const t=Math.floor(f/7)%3;return obj('fire'+t,16,20,c=>{
+      ell(c,8,15,7,3.4,'#5a5a66');ell(c,8,14.4,6,2.6,'#2a2228');for(const [a,b] of [[2,15],[5,17],[9,17.4],[13,15.6],[3,13],[12,13]])ell(c,a,b,1.8,1.3,'#8e8e98');
+      R(c,4,13,8,2,'#5a3a1c');R(c,5,12,6,1,'#7a5230');
+      const hgt=[9,11,8][t],lean=[0,-1,1][t];ell(c,8+lean*.5,13-hgt/2,3.6,hgt/2,'#e84818');ell(c,8+lean,13.5-hgt*.4,2.6,hgt*.38,'#ff9a28');ell(c,8+lean,13.6-hgt*.25,1.5,hgt*.22,'#ffe890');
+      R(c,6+t,3+t,1,1,'#ffb040');R(c,10-t,5-t,1,1,'#ff7a20')},null)},
+    pdy:-4,act(){savePoint()}});
+  const chest=open=>obj('chest'+open,16,16,c=>{
+      R(c,2,7,12,8,'#7a4c1c');R(c,2,13,12,2,'#5a3410');R(c,2,7,1,8,'#9a6a2c');
+      if(open){R(c,3,7,10,3,'#140a04');R(c,2,2,12,4,'#8a5c24');R(c,2,2,12,1,'#b8843c');R(c,2,5,12,1,'#e2c27a')}
+      else{R(c,2,3,12,5,'#8a5c24');R(c,2,3,12,1,'#b8843c');R(c,2,8,12,1,'#e2c27a');R(c,7,7,2,3,'#ffe48a');R(c,7,9,2,1,'#8a6a20')}
+      R(c,4,4,1,10,'#e2c27a');R(c,11,4,1,10,'#c8a040')},'#1a0e04');
+  NB.tile('C',{walk:false,paint:shadow,prop:()=>chest(0),act(x,y){openChest(x,y)}});
+  NB.tile('c',{walk:false,paint:shadow,prop:()=>chest(1),act(){say(TL('chestEmpty'))}});
+  NB.tile('I',{walk:false,paint(c,px,py){shadow(c,px,py,5,2)},
+    prop:()=>obj('sign',16,18,c=>{R(c,7,9,2,8,'#6a4424');R(c,8,9,1,8,'#4a2c14');R(c,1,2,14,8,'#c89860');R(c,1,2,14,1,'#e8c088');R(c,1,9,14,1,'#8a6238');R(c,1,2,1,8,'#e0b478');
+      R(c,3,4,10,1,'#6a4424');R(c,3,6,7,1,'#6a4424');R(c,12,6,1,1,'#6a4424')},'#24140a'),pdy:-2,
     act(x,y){const s=M.signs&&M.signs[x+','+y];if(typeof s==='function')s();else if(s)say(s)}});
-  const block=(g,px,py)=>{R(g,'#8e8e98',px+1,py+1,14,14);R(g,'#b2b2ba',px+1,py+1,14,3);R(g,'#5a5a66',px+1,py+12,14,3);R(g,'#3a3a44',px+1,py+15,14,1);R(g,'#73737e',px+5,py+6,6,4)};
-  NB.tile('B',{walk:false,paint:block,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true},act(x,y){pullBlock(x,y)}});
-  NB.tile('O',{walk:true,paint(g,px,py){R(g,'#3a3a44',px+2,py+2,12,12);R(g,'#5a5a66',px+3,py+3,10,10);R(g,'#e2c27a',px+6,py+6,4,4)}});
-  NB.tile('Q',{walk:false,under:'O',paint:block,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true}});
-  NB.tile('G',{walk:false,paint(g,px,py){for(let i=0;i<4;i++)R(g,'#3a3a44',px+1+i*4,py,2,16);R(g,'#5a5a66',px,py+3,16,2);R(g,'#5a5a66',px,py+11,16,2)},
+  const block=()=>obj('block',16,20,c=>{   // a stone block seen from the front and a little above
+      R(c,1,1,14,7,'#b6b6c0');R(c,1,1,14,1,'#d8d8e2');R(c,1,1,1,7,'#cacad4');R(c,3,3,10,3,'#a4a4b0');R(c,4,4,3,1,'#c4c4ce');
+      R(c,1,8,14,11,'#7c7c88');R(c,1,8,14,1,'#9a9aa6');R(c,1,17,14,2,'#56565f');R(c,14,8,1,11,'#5e5e68');R(c,5,11,6,4,'#6a6a76');R(c,5,11,6,1,'#5a5a64');R(c,3,10,1,2,'#8c8c98')},'#22222a');
+  NB.tile('B',{walk:false,paint:shadow,prop:block,pdy:-5,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true},act(x,y){pullBlock(x,y)}});
+  const plate=(c,px,py,down)=>{R(c,px+2,py+3,12,11,'#2a2a32');R(c,px+3,py+4,10,9,down?'#4a4a54':'#6a6a76');R(c,px+3,py+4,10,1,down?'#3a3a44':'#8e8e9a');R(c,px+3,py+12,10,1,'#3a3a44');R(c,px+6,py+6,4,5,down?'#a88a40':'#e2c27a');R(c,px+7,py+7,2,3,down?'#8a6a20':'#fff0b0')};
+  NB.tile('O',{walk:true,paint:(c,px,py)=>plate(c,px,py,0)});
+  NB.tile('Q',{walk:false,under:'O',paint(c,px,py){plate(c,px,py,1);shadow(c,px,py)},prop:block,pdy:-5,bump(x,y,dx,dy){pushBlock(x,y,dx,dy);return true}});
+  NB.tile('G',{walk:false,prop:()=>obj('gate',16,22,c=>{R(c,0,2,16,2,'#6a6a76');R(c,0,2,16,1,'#9a9aa6');R(c,0,16,16,2,'#4a4a54');
+      for(let i=0;i<4;i++){R(c,1+i*4,0,2,21,'#5a5a66');R(c,1+i*4,0,1,21,'#8e8e9a');R(c,1+i*4,0,2,1,'#c0c0cc')}},'#16161c'),pdy:-6,
     bump(){if(!P.bump){P.bump=1;sfx('bad');say(TL('gate'))}return true}});
-  NB.tile('L',{walk:false,paint(g,px,py){R(g,'#4a2c10',px+2,py+1,12,15);R(g,'#6a4418',px+3,py+2,10,14);R(g,'#e2c27a',px+7,py+8,2,3)},
+  NB.tile('L',{walk:false,prop:()=>obj('lock',16,22,c=>{R(c,1,1,14,20,'#6a4418');R(c,1,1,14,1,'#9a6a2c');for(let i=0;i<3;i++)R(c,5+i*4,2,1,19,'#4a2c10');
+      R(c,1,6,14,2,'#3a3a44');R(c,1,15,14,2,'#3a3a44');R(c,6,9,4,5,'#e2c27a');R(c,7,10,2,2,'#1a1410');R(c,7,12,1,1,'#1a1410')},'#1a0e04'),pdy:-6,
     bump(x,y){if(S.keys>0){S.keys--;changeTile(x,y,M.floor,true);sfx('door');persist();say(TL('unlock'))}else if(!P.bump){P.bump=1;sfx('bad');say(TL('locked'))}return true}});
-  NB.tile('S',{walk:true,paint(g,px,py){for(let i=0;i<4;i++){R(g,i%2?'#3a3a44':'#5a5a66',px+1,py+i*4,14,4)}R(g,'#14161c',px+1,py+12,14,4)},
+  NB.tile('S',{walk:true,paint(c,px,py){R(c,px,py,16,16,'#0a0a0e');for(let i=0;i<4;i++){R(c,px+1+i,py+2+i*3.5,14-i*2,3,rgb(lerp3(PL.C3,PL.C0,i/3.5)));R(c,px+1+i,py+2+i*3.5,14-i*2,1,rgb(lerp3([255,255,255],PL.C2,.5+i*.14)))}},
     step(x,y){const s=M.stairs&&M.stairs[x+','+y];if(!s)return;if(s.req&&!flag(s.req)){say(s.reqMsg);return}sfx('door');loadMap(s.to,s.x,s.y,s.dir)}});
-  NB.tile('k',{walk:true,paint(g,px,py){R(g,'#e2c27a',px+5,py+4,4,4);R(g,'#1a1410',px+6,py+5,2,2);R(g,'#e2c27a',px+7,py+8,2,6);R(g,'#e2c27a',px+9,py+11,2,1);R(g,'#e2c27a',px+9,py+13,2,1)},
+  NB.tile('k',{walk:true,paint(c,px,py){shadow(c,px,py,4,1.6);c.drawImage(obj('key',10,14,c2=>{R(c2,2,1,5,5,'#e2c27a');R(c2,3,2,3,3,'#00000000');c2.clearRect(4,2,1,3);c2.clearRect(3,3,3,1);R(c2,4,6,2,7,'#e2c27a');R(c2,6,9,2,1,'#e2c27a');R(c2,6,11,2,1,'#e2c27a');R(c2,2,1,1,5,'#fff0b0');R(c2,4,6,1,7,'#fff0b0')},'#3a2a08'),px+3,py)},
     step(x,y){changeTile(x,y,M.floor,true);S.keys++;sfx('pick');persist();say(TL('key'))}});
 })();
 
@@ -593,7 +926,7 @@ const tileAt=(x,y)=>inB(x,y)?NB.tiles[grid[y][x]]||NB.tiles['?']:null;
      encounters {rate:.06,parties:[['id'],['id','id']],on:',.'}  random fights while walking those tiles
      onEnter()  runs when the map has loaded
    ============================================================ */
-let CUR=null,M=null,grid=null,ents=[],BGL=null,FGL=null,ANIM=[];
+let CUR=null,M=null,grid=null,ents=[],BGL=null;
 const P={x:1,y:1,ox:1,oy:1,fx:1,fy:1,t:0,moving:false,dir:'down',spd:.125,bump:0};
 const inB=(x,y)=>x>=0&&y>=0&&x<M.w&&y<M.h;
 const walkable=(x,y)=>{const t=tileAt(x,y);return !!(t&&t.walk)};
@@ -612,20 +945,29 @@ function loadMap(id,x,y,dir){
   (d.npcs||[]).forEach((n,i)=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'npc',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,def:n}))});
   (d.foes||[]).forEach((n,i)=>{const fid='foe:'+id+':'+(n.id||i);if((n.boss&&flag(fid))||(n.show&&!n.show()))return;
     ents.push(Object.assign({kind:'foe',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,fid,def:n}))});
-  buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
+  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
   if(d.song)playSong(d.song);
   if(d.name)showBanner(d.name.m||G(d.name),d.name.m?G(d.name):'');
   if(d.onEnter)d.onEnter();NB.emit('mapLoaded',id)}
 
+/* the map's picture: the painted ground (ground.js, once per map), the flat things on it, and the list of
+   things that stand up (trees, rukas, chests, blocks...), which are drawn in depth order with the people */
+let PROPS=[];
 function buildLayers(){
-  const w=M.w*T,h=M.h*T;if(!BGL||BGL.width!==w||BGL.height!==h){BGL=mk(w,h)[0];FGL=mk(w,h)[0]}
-  const g=BGL.getContext('2d'),f=FGL.getContext('2d');g.clearRect(0,0,w,h);f.clearRect(0,0,w,h);ANIM=[];
-  const paint=(t,x,y)=>{if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)};
+  const w=M.w*T,h=M.h*T;if(!BGL||BGL.width!==w||BGL.height!==h)BGL=mk(w,h)[0];
+  const g=BGL.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(GROUND,0,0);PROPS=[];
+  const flat=(t,x,y)=>{if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)};
+  const seen={};
   for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const ch=grid[y][x],t=NB.tiles[ch]||NB.tiles['?'];
-    if(ch!==M.floor&&t.under!==null){const u=NB.tiles[t.under||M.floor];if(u&&u.under)paint(NB.tiles[u.under],x,y);paint(u,x,y)}
-    paint(t,x,y);if(t.anim)ANIM.push([x,y,t])}
-  for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const t=NB.tiles[grid[y][x]];if(t&&t.top)t.top(f,x*T,y*T,x,y)}
-  /* tile pictures that had not finished loading: paint again when they have */
+    if(t.under)flat(NB.tiles[t.under],x,y);
+    flat(t,x,y);
+    if(t.prop)PROPS.push({x,y,t,base:y*T+15});
+    if((ch==='R'||ch==='D')&&!seen[x+','+y]){   // a ruka: the whole block of R and D tiles is one building
+      let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
+      while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
+      for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
+      const rk=rukaCanvas(bw,bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      PROPS.push({cv:rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */
 function changeTile(x,y,ch,keep){grid[y][x]=ch;if(keep)S.flags['t:'+CUR+':'+x+','+y]=ch;buildLayers()}
@@ -705,13 +1047,18 @@ function drawMap(c){
   camX=mw<=LW?-(LW-mw)/2:clamp(P.fx*T+8-LW/2,0,mw-LW);camY=mh<=LH?-(LH-mh)/2:clamp(P.fy*T+8-LH/2,0,mh-LH);
   const ox=-Math.round(camX),oy=-Math.round(camY);
   c.fillStyle='#000';c.fillRect(0,0,LW,LH);c.drawImage(BGL,ox,oy);
-  for(const [x,y,t] of ANIM){const px=x*T+ox,py=y*T+oy;if(px>-T&&py>-T&&px<LW&&py<LH)t.anim(c,px,py,frame,x,y)}
-  const list=ents.filter(e=>!e.gone).map(e=>({e,fx:e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy:e.moving?e.oy+(e.y-e.oy)*e.t:e.y}));
-  list.push({e:{look:NB.cfg.heroes[S.hero].look,sheet:NB.cfg.heroes[S.hero].sheet,dir:P.pull?P.dir:P.dir,moving:P.moving},fx:P.fx,fy:P.fy});
-  list.sort((a,b)=>a.fy-b.fy);
-  for(const o of list){if(o.e.draw)o.e.draw(c,o.fx*T+ox,o.fy*T+oy,o.e);else drawActor(c,o.e,o.fx*T+ox,o.fy*T+oy)}
-  c.drawImage(FGL,ox,oy);
-  NB.emit('mapDraw',c,ox,oy);drawHUD(c)}
+  const wf=Math.floor(frame/24)%3;if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy);   // moving water (water tiles only)
+  const list=[];
+  for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
+  const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
+  for(const p of PROPS){const cvp=p.cv||p.t.prop(p.x,p.y,frame);if(!cvp)continue;
+    const px=p.cv?p.px+ox:p.x*T+ox+8-cvp.width/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-cvp.height+(p.t.drop||0):p.t.pdy);
+    if(px>LW||py>LH||px+cvp.width<0||py+cvp.height<0)continue;list.push({cv:cvp,px:Math.round(px),py:Math.round(py),base:p.base})}
+  list.sort((a,b)=>a.base-b.base);
+  for(const o of list){if(o.cv)c.drawImage(o.cv,o.px,o.py);else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
+  /* the player never disappears behind a tree crown or a roof: drawn once more, faintly, over everything */
+  c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
+  NB.emit('mapDraw',c,ox,oy)}
 function drawHUD(c){
   const q=NB.cfg.hpPerHeart,n=Math.ceil(NB.stat.maxHP()/q);
   for(let i=0;i<n;i++){const v=clamp(S.hp-i*q,0,q)/q,x=6+(i%12)*10,y=6+Math.floor(i/12)*10;
@@ -787,12 +1134,7 @@ function updateBattle(){
   for(const fl of B.floats)fl.t++;B.floats=B.floats.filter(fl=>fl.t<50)}
 function drawBattle(c){
   const gy=118;
-  /* the backdrop: the pack's own painter (cfg.battleBg(c,B,groundY), return true), or a plain one in the map's colours;
-     a map can set battle:{sky:[top,bottom],g1,g2,g3} (a cave, a night) */
-  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){const p=Object.assign({sky:['#28306a','#8a9ad0']},NB.pal(),(M&&M.battle)||{});
-    const g=c.createLinearGradient(0,0,0,gy);g.addColorStop(0,p.sky[0]);g.addColorStop(1,p.sky[1]);c.fillStyle=g;c.fillRect(0,0,LW,gy);
-    c.fillStyle=p.g1;c.fillRect(0,gy-10,LW,10);for(let i=0;i<LW;i+=8){c.fillStyle=p.g1;c.fillRect(i,gy-14-Math.floor(h2(i,3,60)*10),8,14)}
-    c.fillStyle=p.g2;c.fillRect(0,gy,LW,LH-gy);for(let i=0;i<70;i++){c.fillStyle=i%2?p.g1:p.g3;c.fillRect(Math.floor(h2(i,1,61)*LW),gy+Math.floor(h2(i,2,62)*(LH-gy)),2,1)}}
+  if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true))c.drawImage(battleBackdrop(gy),0,0);
   /* stage positions: foes on the left, the hero on the right */
   const n=B.foes.length;
   B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+16+(i%3)*9+Math.floor(i/3)*20+(i%2?8:0)});
@@ -813,20 +1155,39 @@ function drawBattle(c){
   let ly=12;for(const id in seen){const l=seen[id],nm=(l[0].def.m||G(l[0].def))+(l.length>1?' ×'+l.length:'');c.fillStyle='#000';c.fillText(nm,LW*.3+1,ly+1);c.fillStyle='#fff';c.fillText(nm,LW*.3,ly);ly+=10}
   for(const fl of B.floats){const y=fl.y-fl.t*.5;c.globalAlpha=fl.t>35?(50-fl.t)/15:1;c.fillStyle='#000';c.fillText(fl.txt,fl.x+1,y+1);c.fillStyle=fl.col;c.fillText(fl.txt,fl.x,y)}
   c.globalAlpha=1;c.textAlign='left';
-  NB.emit('battleDraw',c,B);drawHUD(c)}
+  NB.emit('battleDraw',c,B)}
 function drawFoe(c,f,x,y){
   const d=f.def,sz=d.size||28,white=f.flash>0&&f.flash%4<2;
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   if(d.sheet&&NB.art.sheets[d.sheet]&&NB.art.ready(NB.art.sheets[d.sheet].src)){const sh=NB.art.sheets[d.sheet],im=NB.art.img(sh.src),fr=Math.floor(B.t/10)%sh.frames,w=sh.fw*sh.scale,h=sh.fh*sh.scale;
     if(!white)c.drawImage(im,fr*sh.fw,0,sh.fw,sh.fh,Math.round(x-w/2),Math.round(y-h),w,h);return}
-  /* no art: a plain shadow creature in the foe's colour, so a game can be played before it is drawn */
-  const col=white?'#fff':(d.color||'#5a3a7a'),w=Math.round(sz*.8),h=sz,X=Math.round(x-w/2),Y=Math.round(y-h),wob=Math.round(Math.sin((B.t+f.i*9)/9)*1.5);
-  c.fillStyle='#140e18';c.fillRect(X-1,Y+3,w+2,h-3);c.fillRect(X+2,Y-1,w-4,h);
-  c.fillStyle=col;c.fillRect(X,Y+4,w,h-5);c.fillRect(X+3,Y,w-6,h-2);
-  for(let i=0;i<w;i+=6){c.fillStyle='#140e18';c.fillRect(X+i+2+wob,Y+h-4,2,4)}
-  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(X+3,Y+2,w-6,3);
-  if(!white){c.fillStyle='#fff';c.fillRect(X+Math.round(w*.25),Y+Math.round(h*.3),4,4);c.fillRect(X+Math.round(w*.6),Y+Math.round(h*.3),4,4);
-    c.fillStyle=d.eye||'#e83848';c.fillRect(X+Math.round(w*.25)+2,Y+Math.round(h*.3)+1,2,2);c.fillRect(X+Math.round(w*.6)+2,Y+Math.round(h*.3)+1,2,2)}}
+  /* no art: the engine's shadow creature in the foe's colour, so a game can be played before it is drawn */
+  const cv2=foeCanvas(d.color||'#5a3a7a',sz,d.eye,Math.floor((B.t+f.i*9)/14)%2,white);c.drawImage(cv2,Math.round(x-sz/2),Math.round(y-sz))}
+/* the backdrop when the pack paints none: painted once per map and screen width, from the map's palette.
+   Outdoors: a dithered sky with clouds, far hills, a line of the map's trees, grass. Indoors or underground
+   (a map whose floor is slab floor): a rock wall and the slab floor. A map can set battle:{sky:[top,bottom]}. */
+function battleBackdrop(gy){
+  const key='bb'+CUR+LW;if(PCACHE[key])return PCACHE[key];
+  for(const k in PCACHE)if(k.indexOf('bb')===0)delete PCACHE[k];
+  applyPal(M);const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
+  const sk=((M.battle||{}).sky||['#3a56a8','#a8c4ec']).map(hexRGB),hill=lerp3(PL.G1,sk[1],.55),hill2=lerp3(PL.G0,sk[1],.35);
+  for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){let col;
+    if(inside){
+      if(y<gy){const n=vnoise(x,y,11,51)*.6+vnoise(x,y,4,52)*.4,k=.45+.55*y/gy;col=ditherRamp([PL.C0,PL.C1,lerp3(PL.C1,PL.C2,.5),PL.C2],n*k,x,y);
+        if(h2(x>>3,y>>3,55)<.25){const u=x&7,v=y&7;if(u===v)col=PL.C0}if(y>gy-3)col=PL.C0}
+      else{const yy=Math.floor((y-gy)*1.6),u=(x+((yy>>4)%2)*8)%16,v=yy%16;col=(u===15||v===15)?PL.C1:(u===0||v===0)?PL.C3:(h2((x+((yy>>4)%2)*8)>>4,yy>>4,4)<.25?PL.CD:PL.C2);
+        if(y<gy+6)col=lerp3(col,[8,5,4],(gy+6-y)/6*.5)}}
+    else if(y<gy){
+      const h1=gy-18-vnoise(x,0,46,7)*30-vnoise(x,0,13,8)*7,h2b=gy-8-vnoise(x,3,30,9)*18-vnoise(x,3,9,10)*4;
+      if(y>h2b)col=ditherRamp([hill2,lerp3(hill2,PL.G0,.5)],(y-h2b)/20,x,y);
+      else if(y>h1)col=ditherRamp([hill,lerp3(hill,hill2,.6)],(y-h1)/30,x,y);
+      else{col=ditherRamp([sk[0],lerp3(sk[0],sk[1],.33),lerp3(sk[0],sk[1],.66),sk[1]],y/gy,x,y);
+        const cl=vnoise(x,y*2.6,34,61)*.65+vnoise(x,y*2.6,11,62)*.35;if(cl>.6&&y<gy*.62)col=lerp3(col,[255,255,255],cl>.68?.8:((x+y)&1)?.6:.3)}}
+    else{const g2=ctGrass(x,y+900),k=1-.16*(y-gy)/(LH-gy);col=[g2[0]*k,g2[1]*k,g2[2]*k];if(y<gy+2)col=lerp3(col,PL.G0,.6)}
+    const i=(y*LW+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255}
+  c.putImageData(id,0,0);
+  if(!inside)for(let x=-6;x<LW+20;x+=17+Math.floor(h2(x,1,70)*9)){const t=treeCanvas(Math.floor(h2(x,2,71)*3),M.tree||'lafken');c.drawImage(t,x-t.width/2,gy+3-t.height+Math.floor(h2(x,3,72)*4))}
+  return PCACHE[key]=cv2}
 
 /* ============================================================
    NODNARB · rules "verbs"
@@ -957,8 +1318,8 @@ function titleSetup(){
   $('bCont').style.display=loadSave(SLOT)?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
   const hr=$('tHeroes');hr.innerHTML='';const ids=Object.keys(c.heroes);
   if(ids.length>1)for(const id of ids){const b=document.createElement('button');b.className='opt hero'+(id===HERO?' sel':'');
-    const cvs=document.createElement('canvas');cvs.width=16;cvs.height=24;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
-    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,dir:'down',moving:id===HERO};b._draw=()=>{g.clearRect(0,0,16,24);drawActor(g,he,0,8)};b._draw();
+    const cvs=document.createElement('canvas');cvs.width=18;cvs.height=32;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
+    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,dir:'down',moving:id===HERO};b._draw=()=>{g.clearRect(0,0,18,32);drawActor(g,he,1,16)};b._draw();
     const s=document.createElement('span');s.className='om';s.textContent=c.heroes[id].name;b.appendChild(cvs);b.appendChild(s);
     b.onclick=()=>{HERO=id;sfx('move');titleSetup()};hr.appendChild(b)}}
 function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
@@ -976,9 +1337,18 @@ function update(){
   frame++;if(fade>0)fade=Math.max(0,fade-.08);
   if(mode==='map')updateMap();else if(mode==='battle')updateBattle();else if(NB.scenes[mode]&&NB.scenes[mode].update)NB.scenes[mode].update();
   if(mode==='title'&&frame%8===0)document.querySelectorAll('#tHeroes .hero').forEach(b=>b._draw&&b._draw())}
+/* HD: with cfg.hd:2 the frame is drawn at twice the resolution under a 2x transform, so every coordinate stays in
+   game pixels and the engine's own art looks the same, while pictures from the pack that carry twice the detail
+   (a sheet with scale:.5) show it. This is the games' 2x overworld (src/kuyhd.js), for every scene. */
+function setHD(k){k=k===2?2:1;if(k!==HDK||LO.width!==LW*k){HDK=k;LO.width=LW*k;LO.height=LH*k;lx.imageSmoothingEnabled=false;upKfit()}}
+let VIG=null;
+function vignette(c){if(!VIG||VIG.width!==LW){VIG=mk(LW,LH)[0];const g=VIG.getContext('2d'),gr=g.createRadialGradient(LW/2,LH/2,LH*.42,LW/2,LH/2,LW*.72);
+    gr.addColorStop(0,'rgba(0,0,16,0)');gr.addColorStop(1,'rgba(0,0,16,.34)');g.fillStyle=gr;g.fillRect(0,0,LW,LH)}c.drawImage(VIG,0,0)}
 function draw(){
-  const c=lx;c.setTransform(1,0,0,1,0,0);
-  if(mode==='map')drawMap(c);else if(mode==='battle'&&B)drawBattle(c);else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
+  const c=lx;setHD(NB.cfg.hd||1);c.setTransform(HDK,0,0,HDK,0,0);c.imageSmoothingEnabled=false;
+  if(mode==='map'){drawMap(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
+  else if(mode==='battle'&&B){drawBattle(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
+  else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
   else{c.fillStyle='#0d0b10';c.fillRect(0,0,LW,LH)}
   if(fade>0){c.fillStyle='rgba(0,0,0,'+fade.toFixed(2)+')';c.fillRect(0,0,LW,LH)}
   present()}
@@ -1007,8 +1377,10 @@ NB.game({
   note:{es:'Flechas o WASD: caminar · Z/Enter: hablar · X: volver · M: menú. En el teléfono: toca para hablar, mantén y arrastra para caminar, dos dedos para volver.',
         en:'Arrows or WASD: walk · Z/Enter: talk · X: back · M: menu. On a phone: tap to talk, hold and drag to walk, two fingers to go back.'},
   currency:{m:'ngülliw'},
-  heroes:{millaray:{name:'Millaray',look:{skin:'#c98a5a',hair:'#1c1410',top:'#7a2a4a',bottom:'#1a1a22',trim:'#e8d49a',band:'#e83848',long:1,dress:1}},
-          llanka:{name:'Llanka',look:{skin:'#c98a5a',hair:'#1c1410',top:'#3a5a9a',bottom:'#3a2a1c',trim:'#e8d49a',band:'#e2c27a'}}},
+  /* looks are in the games' format (engine/people.js) */
+  heroes:{millaray:{name:'Millaray',look:{t:'F',r:'#2a64c8',c:'#8a2458',fixedSkin:1}},
+          llanka:{name:'Llanka',look:{t:'M',fixedSkin:1}}},
+  hd:2,   // draw at twice the resolution, so pictures with 2x detail (the dog) show it
   start:{map:'lof',x:10,y:6},
   titleSong:'intro',battleSong:'battle',bossSong:'boss',
   rules:'verbs',
@@ -1027,11 +1399,14 @@ NB.addItems({
   kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16}
 });
 NB.addFoes({
-  wekufu:{m:'wekufü',hp:12,atk:4,def:0,xp:6,gold:3,color:'#5a3a7a',size:26},
+  wekufu:{m:'wekufü',hp:12,atk:3,def:0,xp:6,gold:3,color:'#5a3a7a',size:26},
   futra:{m:'fütra wekufü',hp:40,atk:6,def:1,xp:40,gold:30,color:'#7a2a3a',size:46,eye:'#ffe48a'}
 });
 /* a picture from art/: a walking sheet (4 rows: down, left, right, up; 4 steps each) */
-NB.art.sheet('trewa',{src:'art/trewa.png',fw:16,fh:16,frames:4});
+NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,scale:.5});   // drawn at 2x detail, shown at half size
+NB.addPalettes({
+  cave:{C0:'#14161c',C1:'#2c3038',C2:'#3c424c',C3:'#5a626e',CD:'#22262e'}
+});
 
 /* Demo music: six songs taken as they are from the games (src/audio.js): intro, coast, battle, boss, cave, lof. */
 NB.addSongs({
@@ -1067,7 +1442,9 @@ NB.addSongs({
 
 /* Nodnarb demo · maps. One character per tile (engine/tiles.js lists the letters). */
 (function(){
-const cave={r1:'#14161c',r2:'#2c3038',r3:'#4a5260',f1:'#22262e',f2:'#3c424c',f3:'#5a626e'};
+const KUKU={t:'F',fixedSkin:1,h:'#c8c8d0',H:'#f4f4fa',s:'#d09868',S:'#a87048',c:'#4a2a5a',C:'#2e1a3a',r:'#c03030'},
+      CHUCHU={t:'F',h:'#c8c8d0',H:'#f0f0f8',c:'#3a5a8a',C:'#24406a',r:'#e0b040',s:'#c08858',S:'#8a5a34'},
+      WALKER={t:'M',p:'#7a6a4a',P:'#5a4a30',b:'#c0a020',r:'#c0a020'};
 NB.addMaps({
 lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',
  rows:['TTTTTTTTTTTTTTTTTTTTTTTT',
@@ -1086,24 +1463,24 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',
  signs:{'3,7':[N('Este es el juego de prueba de Nodnarb. Al este está el camino; al final del camino, una cueva.','This is the Nodnarb test game. The road is to the east; at the end of the road, a cave.')]},
  chests:{'19,8':{item:'kofke',n:1}},
  npcs:[
-  {x:6,y:6,name:'Kuku',look:{skin:'#b87a4a',hair:'#c8c8c8',top:'#4a2a5a',bottom:'#1a1a22',trim:'#e2c27a',band:'#e2c27a',long:1,dress:1},
+  {x:6,y:6,name:'Kuku',look:KUKU,
    lines:()=>[L('Kuku','Mari mari, '+S.name+'.','Hola, '+S.name+'.','Hello, '+S.name+'.'),
      N('Entra a la ruka de la izquierda: ahí te explico cómo se habla a los wekufü.','Come into the ruka on the left: I will explain how to speak to the wekufü there.')]},
-  {x:10,y:8,name:'',look:{skin:'#c98a5a',hair:'#1c1410',top:'#2a6a4a',bottom:'#3a2a1c',trim:'#e8d49a'},path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
+  {x:10,y:8,name:'',look:WALKER,path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
    lines:[N('Camino todo el día por el mismo camino. Así se ve una persona con una ruta fija.','I walk the same way all day. This is what a person on a set path looks like.')]},
-  {x:13,y:9,name:'Trewa',sheet:'trewa',wander:3,lines:[N('(El perro mueve la cola. Está dibujado desde una hoja de imágenes, no por el motor.)','(The dog wags its tail. It is drawn from a picture sheet, not by the engine.)')]}
+  {x:12,y:7,name:'Trewa',sheet:'trewa',wander:2,lines:[N('(El perro mueve la cola. Está dibujado desde una hoja de imágenes, no por el motor.)','(The dog wags its tail. It is drawn from a picture sheet, not by the engine.)')]}
  ]},
-ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',
+ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W___F___W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:4,y:4}},
- npcs:[{x:6,y:2,name:'Kuku',look:{skin:'#b87a4a',hair:'#c8c8c8',top:'#4a2a5a',bottom:'#1a1a22',trim:'#e2c27a',band:'#e2c27a',long:1,dress:1},
+ npcs:[{x:6,y:2,name:'Kuku',look:KUKU,
    lines:[L('Kuku','Kiñe: amutunge.','"Le hablas a uno solo: amutu-nge. La terminación dice a cuántos les hablas."','"You are speaking to just one: amutu-nge. The ending says how many you are speaking to."'),
           L('Kuku','Epu: amutumu.','"Les hablas a los dos juntos: amutu-mu. Si fueran tres o más: -mün."','"You are speaking to both together: amutu-mu. If there were three or more: -mün."'),
           N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.')]}]},
-ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',
+ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W_______W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:19,y:4}},
- npcs:[{x:3,y:2,name:'Chuchu',look:{skin:'#b87a4a',hair:'#9a9a9a',top:'#2a4a6a',bottom:'#1a1a22',trim:'#e2c27a',long:1,dress:1},
+ npcs:[{x:3,y:2,name:'Chuchu',look:CHUCHU,
    talk(){
      if(flag('konew1'))return say([L('Chuchu','Na küme mi küpan!','¡Qué bien que viniste!','How good that you came!')]);
      say([L('Chuchu','Na küme mi küpan!','¡Qué bien que viniste!','How good that you came!')],()=>
@@ -1129,7 +1506,7 @@ rupu:{name:{m:'Rüpü',es:'El camino',en:'The road'},song:'coast',
  chests:{'26,3':{root:'umawtu'}},
  encounters:{rate:.12,on:',',parties:[['wekufu'],['wekufu','wekufu']]},
  foes:[{x:20,y:8,party:['wekufu','wekufu','wekufu'],wander:2}]},
-lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:cave,battle:{sky:['#07080c','#22262e'],g1:'#14161c',g2:'#2c3038',g3:'#3c424c'},
+lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:'cave',indoor:1,
  rows:['###############',
        '#______#______#',
        '#__O___#___C__#',

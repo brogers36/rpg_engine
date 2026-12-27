@@ -20,7 +20,9 @@ NB.game({
   langs:['es','en'],                       // help languages, in the order L() and N() take them
   subtitle:{es:'...',en:'...'}, note:{es:'...',en:'...'},     // title screen
   currency:{m:'ngülliw'},                  // or {es:'monedas',en:'coins'}
-  heroes:{ id:{name:'Name', look:{skin,hair,top,bottom,trim,band,long:1,dress:1}} },   // or sheet:'id'
+  heroes:{ id:{name:'Name', look:{t:'F',c:'#8a2458',r:'#2a64c8'}} },   // a look (section 4), or sheet:'id'
+  hd:2,                                    // draw at twice the resolution (for pictures with 2x detail)
+  vignette:false,                          // turn off the soft darkening of the screen's corners
   start:{map:'lof',x:10,y:6},
   titleSong:'intro', battleSong:'battle', bossSong:'boss',
   rules:'verbs',                           // the battle rule set
@@ -49,17 +51,21 @@ One character per tile. The default letters (`engine/tiles.js`):
 
 | | | | |
 |---|---|---|---|
-| `.` grass | `,` tall grass | `=` path | `~` water |
-| `T` tree | `#` rock | `_` indoor floor | `W` indoor wall |
-| `R` ruka wall | `D` door | `S` stairs | `F` fire (rest and save) |
-| `C` chest | `I` sign | `B` block | `O` plate |
-| `G` gate | `L` locked door | `k` key | |
+| `.` grass | `,` tall grass | `=` path | `:` sand |
+| `~` water | `#` rock | `T` tree | `_` floor |
+| `W` indoor wall | `R` ruka | `D` its door | `S` stairs |
+| `F` fire (rest and save) | `C` chest | `I` sign | `B` block |
+| `O` plate | `G` gate | `L` locked door | `k` key |
+
+The ground is not drawn tile by tile. `engine/ground.js` computes every pixel from the kind of ground under it and around it, as the games do: grass in dithered ramps, paths and sand that meet the grass along a ragged line, water with a rim, foam, depth and moving glints, cliffs lit from above. A block of `R` tiles with a `D` in the middle of its bottom row becomes one thatched ruka. Trees, chests, blocks and the like stand in depth order with the people, and the player stays faintly visible behind a tree crown.
 
 ```js
 NB.addMaps({ lof:{
   name:{m:'Lof',es:'La comunidad',en:'The community'}, song:'lof', floor:'.',
   rows:['TTTT','T..T','TTTT'],
-  pal:{g2:'#48a048'},                          // recolour the default tiles for this map
+  pal:'cave',                                  // a palette (below), or pal:{G1:'#...'} directly
+  tree:'pewen',                                // lafken (default), koyam, mawida, chacay, kelp, koyam2, lawal, pewen, mawida2
+  indoor:1,                                    // no cloud shade on the ground; battles get a wall and floor backdrop
   edges:{right:{to:'rupu',x:0,y:5, req:'flag', reqMsg:[lines]}},
   doors:{'4,3':{to:'ruka1',x:4,y:4,dir:'up'}},  stairs:{'27,5':{to:'lolo',x:1,y:9}},
   signs:{'3,7':[lines]},                        // or a function
@@ -70,21 +76,38 @@ NB.addMaps({ lof:{
   foes:[{x:20,y:8,party:['wekufu','wekufu'],wander:2},              // visible; fought on touch
         {x:10,y:8,party:['futra'],boss:1,id:'boss'}],               // a boss stays beaten
   encounters:{rate:.12,on:',',parties:[['wekufu'],['wekufu','wekufu']]},
-  battle:{sky:['#07080c','#22262e'],g1:'#14161c',g2:'#2c3038',g3:'#3c424c'},
+  battle:{sky:['#3a56a8','#a8c4ec']},           // sky colours of this map's battle backdrop
   onEnter(){ ... }
 }});
 ```
 
 Pushing the last block onto the last plate opens every gate on the map and sets the flag `gate:<map>`. Opened chests, unlocked doors and taken keys are kept in the save. Blocks go back to their places when the map is entered again, so a puzzle can always be retried; a block can also be pulled with A.
 
-New tile kinds: `NB.tile('x',{walk:true, paint(g,px,py,x,y){...}, top(...){...}, anim(c,px,py,frame,x,y){...}, act(x,y){...}, step(x,y){...}, bump(x,y,dx,dy){...}, img:{src:'art/tiles.png',sx:0,sy:0}})`.
+Palettes use the games' keys, so their region palettes copy over as they are: `G0`-`G3` grass, `S0`-`S3` sand, `W0`-`W3` and `WF` water, `D1`-`D3` path, `C0`-`C3` and `CD` stone and floor, `X0`-`X4` indoor wall, `FW` `FY` `FR` flowers.
+
+```js
+NB.addPalettes({ cave:{C0:'#14161c',C1:'#2c3038',C2:'#3c424c',C3:'#5a626e',CD:'#22262e'} });
+```
+
+New tile kinds: `NB.tile('x',{walk:true, g:'g', paint(c,px,py,x,y){...}, prop(x,y,frame){return canvas}, act(x,y){...}, step(x,y){...}, bump(x,y,dx,dy){...}, img:{src:'art/tiles.png',sx:0,sy:0}})`. `g` is the ground under the tile (`g` grass, `t` tall grass, `p` path, `s` sand, `w` water, `r` rock, `f` floor, `x` indoor wall); `paint` draws something flat on it; `prop` returns a canvas that stands on the tile.
 
 ## 4. Pictures
 
-Without art the engine draws people as a 16×24 pixel figure from a `look`, and foes as a plain creature in their colour, so a game can be played before it is drawn.
+Without art the engine draws people with the games' classic figure generator (18×32) from a `look`, in the games' own format, and foes as a shaded shadow creature in their colour. So a game can be played before it is drawn.
 
 ```js
-NB.art.sheet('trewa',{src:'art/trewa.png',fw:16,fh:16,frames:4,rows:['down','left','right','up'],scale:1});
+look:{ t:'F',              // 'F' woman (küpam, long hair, trapelakucha) or 'M' man (makuñ, trarilonko)
+       c:'#8a2458', C:'#5a1838',     // dress and its shade (women);  p, P: poncho and its shade (men)
+       r:'#2a64c8',                  // belt;  b, B: headband and its marks;  w: belt pattern
+       s:'#e8a878', S:'#c07850',     // skin and its shade;  h, H: hair and its light
+       small:1 }                     // a child
+// an NPC can vary a shared look: tn (0-4 skin tone), ey (0-5 eyes), hr (0-4 hair)
+```
+
+Pictures drawn for the game replace all of this. A walking sheet has one row per direction and one column per step. With `hd:2` in the game's settings, a sheet drawn at twice the size and given `scale:.5` shows all its detail:
+
+```js
+NB.art.sheet('trewa',{src:'art/trewa.png',fw:32,fh:32,frames:4,rows:['down','left','right','up'],scale:.5});
 ```
 
 Use `sheet:'trewa'` on a hero, a person or a foe. Any entity can also have its own `draw(c,px,py,e)`.

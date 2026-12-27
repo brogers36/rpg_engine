@@ -1,6 +1,8 @@
 /* Nodnarb demo · maps. One character per tile (engine/tiles.js lists the letters). */
 (function(){
-const cave={r1:'#14161c',r2:'#2c3038',r3:'#4a5260',f1:'#22262e',f2:'#3c424c',f3:'#5a626e'};
+const KUKU={t:'F',fixedSkin:1,h:'#c8c8d0',H:'#f4f4fa',s:'#d09868',S:'#a87048',c:'#4a2a5a',C:'#2e1a3a',r:'#c03030'},
+      CHUCHU={t:'F',h:'#c8c8d0',H:'#f0f0f8',c:'#3a5a8a',C:'#24406a',r:'#e0b040',s:'#c08858',S:'#8a5a34'},
+      WALKER={t:'M',p:'#7a6a4a',P:'#5a4a30',b:'#c0a020',r:'#c0a020'};
 NB.addMaps({
 lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',
  rows:['TTTTTTTTTTTTTTTTTTTTTTTT',
@@ -19,24 +21,24 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',
  signs:{'3,7':[N('Este es el juego de prueba de Nodnarb. Al este está el camino; al final del camino, una cueva.','This is the Nodnarb test game. The road is to the east; at the end of the road, a cave.')]},
  chests:{'19,8':{item:'kofke',n:1}},
  npcs:[
-  {x:6,y:6,name:'Kuku',look:{skin:'#b87a4a',hair:'#c8c8c8',top:'#4a2a5a',bottom:'#1a1a22',trim:'#e2c27a',band:'#e2c27a',long:1,dress:1},
+  {x:6,y:6,name:'Kuku',look:KUKU,
    lines:()=>[L('Kuku','Mari mari, '+S.name+'.','Hola, '+S.name+'.','Hello, '+S.name+'.'),
      N('Entra a la ruka de la izquierda: ahí te explico cómo se habla a los wekufü.','Come into the ruka on the left: I will explain how to speak to the wekufü there.')]},
-  {x:10,y:8,name:'',look:{skin:'#c98a5a',hair:'#1c1410',top:'#2a6a4a',bottom:'#3a2a1c',trim:'#e8d49a'},path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
+  {x:10,y:8,name:'',look:WALKER,path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
    lines:[N('Camino todo el día por el mismo camino. Así se ve una persona con una ruta fija.','I walk the same way all day. This is what a person on a set path looks like.')]},
-  {x:13,y:9,name:'Trewa',sheet:'trewa',wander:3,lines:[N('(El perro mueve la cola. Está dibujado desde una hoja de imágenes, no por el motor.)','(The dog wags its tail. It is drawn from a picture sheet, not by the engine.)')]}
+  {x:12,y:7,name:'Trewa',sheet:'trewa',wander:2,lines:[N('(El perro mueve la cola. Está dibujado desde una hoja de imágenes, no por el motor.)','(The dog wags its tail. It is drawn from a picture sheet, not by the engine.)')]}
  ]},
-ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',
+ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W___F___W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:4,y:4}},
- npcs:[{x:6,y:2,name:'Kuku',look:{skin:'#b87a4a',hair:'#c8c8c8',top:'#4a2a5a',bottom:'#1a1a22',trim:'#e2c27a',band:'#e2c27a',long:1,dress:1},
+ npcs:[{x:6,y:2,name:'Kuku',look:KUKU,
    lines:[L('Kuku','Kiñe: amutunge.','"Le hablas a uno solo: amutu-nge. La terminación dice a cuántos les hablas."','"You are speaking to just one: amutu-nge. The ending says how many you are speaking to."'),
           L('Kuku','Epu: amutumu.','"Les hablas a los dos juntos: amutu-mu. Si fueran tres o más: -mün."','"You are speaking to both together: amutu-mu. If there were three or more: -mün."'),
           N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.')]}]},
-ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',
+ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W_______W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:19,y:4}},
- npcs:[{x:3,y:2,name:'Chuchu',look:{skin:'#b87a4a',hair:'#9a9a9a',top:'#2a4a6a',bottom:'#1a1a22',trim:'#e2c27a',long:1,dress:1},
+ npcs:[{x:3,y:2,name:'Chuchu',look:CHUCHU,
    talk(){
      if(flag('konew1'))return say([L('Chuchu','Na küme mi küpan!','¡Qué bien que viniste!','How good that you came!')]);
      say([L('Chuchu','Na küme mi küpan!','¡Qué bien que viniste!','How good that you came!')],()=>
@@ -62,7 +64,7 @@ rupu:{name:{m:'Rüpü',es:'El camino',en:'The road'},song:'coast',
  chests:{'26,3':{root:'umawtu'}},
  encounters:{rate:.12,on:',',parties:[['wekufu'],['wekufu','wekufu']]},
  foes:[{x:20,y:8,party:['wekufu','wekufu','wekufu'],wander:2}]},
-lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:cave,battle:{sky:['#07080c','#22262e'],g1:'#14161c',g2:'#2c3038',g3:'#3c424c'},
+lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:'cave',indoor:1,
  rows:['###############',
        '#______#______#',
        '#__O___#___C__#',

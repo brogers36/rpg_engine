@@ -11,7 +11,7 @@ A game folder holds game.json ({"id","title","files":[...]}), the files it lists
 """
 import os,sys,json,base64,hashlib,subprocess,time,re,shutil,tempfile
 HERE=os.path.dirname(os.path.abspath(__file__));ENG=os.path.join(os.path.dirname(HERE),'engine')
-ORDER=['core','audio','ui','input','art','tiles','map','battle','rules_verbs','pause','strings','main']
+ORDER=['core','audio','ui','input','pixel','people','props','ground','art','tiles','map','battle','rules_verbs','pause','strings','main']
 MIME={'.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'}
 def read(p):return open(p,encoding='utf-8').read()
 def main():

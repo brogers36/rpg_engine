@@ -2,7 +2,7 @@
 
 Nodnarb is a small 2D engine for top-down RPGs that run in a browser, as an installable web app, with or without a connection. It is drawn from the engine that grew inside four games: *Kewün Newen*, *Kuyfi Mapu*, *Ñampulkafe* and *Petu Mongeleiñ*. Its purpose is to be the one shared base for future games, so that a fix or a feature is written once.
 
-**Version 0.1.0 (26 December 2026).** This is the first extraction: the core every game needs, proven by a small demo game and an automated playthrough. It does not yet do everything the four games do; `docs/PORTING.md` lists what is in, what is not, and the order of work.
+**Version 0.2.0 (26 December 2026).** The core every game needs, plus the games' own base art: the per-pixel ground painter, the classic figure generator, trees, rocks and rukas, painted battle backdrops and a 2x drawing mode. Proven by a small demo game and an automated playthrough. It does not yet do everything the four games do; `docs/PORTING.md` lists what is in, what is not, and the order of work.
 
 ## The one rule
 
@@ -29,8 +29,12 @@ engine/            the engine (edit these to change every game)
   audio.js         chiptune sequencer and sound effects (all synthesized; no audio files)
   ui.js            dialogue (say), menus (choose), quizzes, banner
   input.js         keyboard and touch
-  art.js           pictures from a pack; the built-in pixel figure for people without art
-  tiles.js         tile kinds and the default tile set
+  pixel.js         drawing tools from the games: pixel ellipses, outline, cel shading, noise, dithered ramps
+  people.js        the built-in people: the games' classic 18x32 figure generator, driven by a "look"
+  props.js         trees (nine styles), rocks and rukas, from the games
+  ground.js        the ground painter: every pixel computed from the ground around it; palettes
+  art.js           pictures from a pack (sheets, 2x detail); the stand-in foe
+  tiles.js         tile kinds and the default tile set (objects are shaded, outlined, and stand in depth order)
   map.js           maps, movement, people on paths, blocks, chests, doors, camera, HUD
   battle.js        the battle stage and turn loop; what a turn is comes from a rule set
   rules_verbs.js   rule set "verbs": a command is a verb root plus an ending that agrees in number

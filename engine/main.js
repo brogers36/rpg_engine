@@ -13,8 +13,8 @@ function titleSetup(){
   $('bCont').style.display=loadSave(SLOT)?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
   const hr=$('tHeroes');hr.innerHTML='';const ids=Object.keys(c.heroes);
   if(ids.length>1)for(const id of ids){const b=document.createElement('button');b.className='opt hero'+(id===HERO?' sel':'');
-    const cvs=document.createElement('canvas');cvs.width=16;cvs.height=24;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
-    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,dir:'down',moving:id===HERO};b._draw=()=>{g.clearRect(0,0,16,24);drawActor(g,he,0,8)};b._draw();
+    const cvs=document.createElement('canvas');cvs.width=18;cvs.height=32;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
+    const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,dir:'down',moving:id===HERO};b._draw=()=>{g.clearRect(0,0,18,32);drawActor(g,he,1,16)};b._draw();
     const s=document.createElement('span');s.className='om';s.textContent=c.heroes[id].name;b.appendChild(cvs);b.appendChild(s);
     b.onclick=()=>{HERO=id;sfx('move');titleSetup()};hr.appendChild(b)}}
 function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
@@ -32,9 +32,18 @@ function update(){
   frame++;if(fade>0)fade=Math.max(0,fade-.08);
   if(mode==='map')updateMap();else if(mode==='battle')updateBattle();else if(NB.scenes[mode]&&NB.scenes[mode].update)NB.scenes[mode].update();
   if(mode==='title'&&frame%8===0)document.querySelectorAll('#tHeroes .hero').forEach(b=>b._draw&&b._draw())}
+/* HD: with cfg.hd:2 the frame is drawn at twice the resolution under a 2x transform, so every coordinate stays in
+   game pixels and the engine's own art looks the same, while pictures from the pack that carry twice the detail
+   (a sheet with scale:.5) show it. This is the games' 2x overworld (src/kuyhd.js), for every scene. */
+function setHD(k){k=k===2?2:1;if(k!==HDK||LO.width!==LW*k){HDK=k;LO.width=LW*k;LO.height=LH*k;lx.imageSmoothingEnabled=false;upKfit()}}
+let VIG=null;
+function vignette(c){if(!VIG||VIG.width!==LW){VIG=mk(LW,LH)[0];const g=VIG.getContext('2d'),gr=g.createRadialGradient(LW/2,LH/2,LH*.42,LW/2,LH/2,LW*.72);
+    gr.addColorStop(0,'rgba(0,0,16,0)');gr.addColorStop(1,'rgba(0,0,16,.34)');g.fillStyle=gr;g.fillRect(0,0,LW,LH)}c.drawImage(VIG,0,0)}
 function draw(){
-  const c=lx;c.setTransform(1,0,0,1,0,0);
-  if(mode==='map')drawMap(c);else if(mode==='battle'&&B)drawBattle(c);else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
+  const c=lx;setHD(NB.cfg.hd||1);c.setTransform(HDK,0,0,HDK,0,0);c.imageSmoothingEnabled=false;
+  if(mode==='map'){drawMap(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
+  else if(mode==='battle'&&B){drawBattle(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
+  else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
   else{c.fillStyle='#0d0b10';c.fillRect(0,0,LW,LH)}
   if(fade>0){c.fillStyle='rgba(0,0,0,'+fade.toFixed(2)+')';c.fillRect(0,0,LW,LH)}
   present()}

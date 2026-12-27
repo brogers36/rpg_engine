@@ -4,14 +4,14 @@
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.1.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.2.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 /* the low-resolution frame every scene draws into; present() blows it up by a whole number, then fits it once
    ("sharp bilinear"), so every game pixel comes out the same size on any screen */
 const LO=document.createElement('canvas');LO.width=LW;LO.height=LH;const lx=LO.getContext('2d');lx.imageSmoothingEnabled=false;
-let UPK=2;const UP=document.createElement('canvas'),upx=UP.getContext('2d');
+let UPK=2,HDK=1;const UP=document.createElement('canvas'),upx=UP.getContext('2d');
 function setBacking(si){const dpr=Math.min(2,window.devicePixelRatio||1),bw=Math.max(W,Math.round(LW*si*dpr)),bh=Math.max(H,Math.round(LH*si*dpr));
   if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}upKfit()}
 function upKfit(){UPK=Math.max(1,Math.floor(cv.width/LO.width+1e-6));const uw=LO.width*UPK,uh=LO.height*UPK;if(UP.width!==uw||UP.height!==uh){UP.width=uw;UP.height=uh}upx.imageSmoothingEnabled=false}
@@ -25,7 +25,7 @@ function present(){
 /* the view is always 224 game pixels tall; its width follows the screen's shape (256 to 400) */
 function setView(lw){
   lw=Math.max(256,Math.min(400,Math.round(lw/2)*2));if(lw===LW)return false;
-  LW=lw;W=LW*2;LO.width=LW;LO.height=LH;lx.imageSmoothingEnabled=false;
+  LW=lw;W=LW*2;LO.width=LW*HDK;LO.height=LH*HDK;lx.imageSmoothingEnabled=false;
   $('screen').style.setProperty('--lw',LW);return true}
 function fit(){
   const pad=matchMedia('(hover:hover) and (pointer:fine)').matches?60:14;

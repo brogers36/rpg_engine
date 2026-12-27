@@ -16,7 +16,7 @@
      encounters {rate:.06,parties:[['id'],['id','id']],on:',.'}  random fights while walking those tiles
      onEnter()  runs when the map has loaded
    ============================================================ */
-let CUR=null,M=null,grid=null,ents=[],BGL=null,FGL=null,ANIM=[];
+let CUR=null,M=null,grid=null,ents=[],BGL=null;
 const P={x:1,y:1,ox:1,oy:1,fx:1,fy:1,t:0,moving:false,dir:'down',spd:.125,bump:0};
 const inB=(x,y)=>x>=0&&y>=0&&x<M.w&&y<M.h;
 const walkable=(x,y)=>{const t=tileAt(x,y);return !!(t&&t.walk)};
@@ -35,20 +35,29 @@ function loadMap(id,x,y,dir){
   (d.npcs||[]).forEach((n,i)=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'npc',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,def:n}))});
   (d.foes||[]).forEach((n,i)=>{const fid='foe:'+id+':'+(n.id||i);if((n.boss&&flag(fid))||(n.show&&!n.show()))return;
     ents.push(Object.assign({kind:'foe',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,fid,def:n}))});
-  buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
+  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
   if(d.song)playSong(d.song);
   if(d.name)showBanner(d.name.m||G(d.name),d.name.m?G(d.name):'');
   if(d.onEnter)d.onEnter();NB.emit('mapLoaded',id)}
 
+/* the map's picture: the painted ground (ground.js, once per map), the flat things on it, and the list of
+   things that stand up (trees, rukas, chests, blocks...), which are drawn in depth order with the people */
+let PROPS=[];
 function buildLayers(){
-  const w=M.w*T,h=M.h*T;if(!BGL||BGL.width!==w||BGL.height!==h){BGL=mk(w,h)[0];FGL=mk(w,h)[0]}
-  const g=BGL.getContext('2d'),f=FGL.getContext('2d');g.clearRect(0,0,w,h);f.clearRect(0,0,w,h);ANIM=[];
-  const paint=(t,x,y)=>{if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)};
+  const w=M.w*T,h=M.h*T;if(!BGL||BGL.width!==w||BGL.height!==h)BGL=mk(w,h)[0];
+  const g=BGL.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(GROUND,0,0);PROPS=[];
+  const flat=(t,x,y)=>{if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)};
+  const seen={};
   for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const ch=grid[y][x],t=NB.tiles[ch]||NB.tiles['?'];
-    if(ch!==M.floor&&t.under!==null){const u=NB.tiles[t.under||M.floor];if(u&&u.under)paint(NB.tiles[u.under],x,y);paint(u,x,y)}
-    paint(t,x,y);if(t.anim)ANIM.push([x,y,t])}
-  for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const t=NB.tiles[grid[y][x]];if(t&&t.top)t.top(f,x*T,y*T,x,y)}
-  /* tile pictures that had not finished loading: paint again when they have */
+    if(t.under)flat(NB.tiles[t.under],x,y);
+    flat(t,x,y);
+    if(t.prop)PROPS.push({x,y,t,base:y*T+15});
+    if((ch==='R'||ch==='D')&&!seen[x+','+y]){   // a ruka: the whole block of R and D tiles is one building
+      let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
+      while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
+      for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
+      const rk=rukaCanvas(bw,bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      PROPS.push({cv:rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */
 function changeTile(x,y,ch,keep){grid[y][x]=ch;if(keep)S.flags['t:'+CUR+':'+x+','+y]=ch;buildLayers()}
@@ -128,13 +137,18 @@ function drawMap(c){
   camX=mw<=LW?-(LW-mw)/2:clamp(P.fx*T+8-LW/2,0,mw-LW);camY=mh<=LH?-(LH-mh)/2:clamp(P.fy*T+8-LH/2,0,mh-LH);
   const ox=-Math.round(camX),oy=-Math.round(camY);
   c.fillStyle='#000';c.fillRect(0,0,LW,LH);c.drawImage(BGL,ox,oy);
-  for(const [x,y,t] of ANIM){const px=x*T+ox,py=y*T+oy;if(px>-T&&py>-T&&px<LW&&py<LH)t.anim(c,px,py,frame,x,y)}
-  const list=ents.filter(e=>!e.gone).map(e=>({e,fx:e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy:e.moving?e.oy+(e.y-e.oy)*e.t:e.y}));
-  list.push({e:{look:NB.cfg.heroes[S.hero].look,sheet:NB.cfg.heroes[S.hero].sheet,dir:P.pull?P.dir:P.dir,moving:P.moving},fx:P.fx,fy:P.fy});
-  list.sort((a,b)=>a.fy-b.fy);
-  for(const o of list){if(o.e.draw)o.e.draw(c,o.fx*T+ox,o.fy*T+oy,o.e);else drawActor(c,o.e,o.fx*T+ox,o.fy*T+oy)}
-  c.drawImage(FGL,ox,oy);
-  NB.emit('mapDraw',c,ox,oy);drawHUD(c)}
+  const wf=Math.floor(frame/24)%3;if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy);   // moving water (water tiles only)
+  const list=[];
+  for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
+  const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
+  for(const p of PROPS){const cvp=p.cv||p.t.prop(p.x,p.y,frame);if(!cvp)continue;
+    const px=p.cv?p.px+ox:p.x*T+ox+8-cvp.width/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-cvp.height+(p.t.drop||0):p.t.pdy);
+    if(px>LW||py>LH||px+cvp.width<0||py+cvp.height<0)continue;list.push({cv:cvp,px:Math.round(px),py:Math.round(py),base:p.base})}
+  list.sort((a,b)=>a.base-b.base);
+  for(const o of list){if(o.cv)c.drawImage(o.cv,o.px,o.py);else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
+  /* the player never disappears behind a tree crown or a roof: drawn once more, faintly, over everything */
+  c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
+  NB.emit('mapDraw',c,ox,oy)}
 function drawHUD(c){
   const q=NB.cfg.hpPerHeart,n=Math.ceil(NB.stat.maxHP()/q);
   for(let i=0;i<n;i++){const v=clamp(S.hp-i*q,0,q)/q,x=6+(i%12)*10,y=6+Math.floor(i/12)*10;

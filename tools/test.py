@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     ok('walking out returns to the door',ev('CUR')=='lof' and pos()==(19,4),str(pos()))
     go('down');go('right',5)
     ok('the edge of a map leads to the next',ev('CUR')=='rupu' and pos()==(0,5),ev('CUR'))
-    ev('NB.tick(30)');shot('06_rupu')
+    ev('NB.tick(30)');shot('06_rupu');ev('loadMap("lof",12,8);NB.tick(140)');shot('06b_lof_close');ev('loadMap("rupu",3,8);NB.tick(140)');shot('06c_tall');ev('loadMap("rupu",0,5);NB.tick(5)')
     # --- a battle with two foes: the ending has to agree with their number
     def fight(root='amutu',wrong_first=False):
         first=True
@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     ok('a battle starts and asks for a command',ev('mode')=='battle' and ev('active&&active.kind')=='menu');shot('07_battle')
     hp=ev('B.foes.map(f=>f.hp)');menu_click('amutu-');shot('08_endings');menu_click('amutumün');ev('NB.tick(40)')
     ok('a wrong ending loses the turn',ev('B.foes.map(f=>f.hp)')==hp and 'amutumün' in (pg.inner_text('#dlg .g') or ''));clear()
-    g0=ev('S.gold');fight()
+    ev('S.hp=NB.stat.maxHP()');g0=ev('S.gold');fight()
     ok('the right ending wins the fight',ev('mode')=='map' and ev('S.gold')==g0+6 and ev('S.xp+S.lvl*100')>100,ev('[mode,S.gold,S.xp]'))
     ev('S.hp=NB.stat.maxHP()')
     # --- the cave: stairs, blocks, plates, gate, key, locked door, boss
