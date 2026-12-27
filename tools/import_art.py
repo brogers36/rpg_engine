@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Nodnarb: bring a game's drawn art into a pack's art/ folders, named the way the engine looks for it.
 
-  python3 tools/import_art.py <game repo>/src <pack folder> [--people a,b] [--foes x,y] [--land key,key] [--bg name,name] [--list]
+  python3 tools/import_art.py <game repo>/src <pack folder> [--people a,b] [--foes x,y] [--land key,key] [--bg name,name] [--vfx name,name] [--list]
 
 It reads the art data the four games keep in their source (src/gemini.js GEMD, kuyowart.js KYOW, kuyland.js KYLAND,
 kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   people   art/people/<id>/<dir>_<n>@2x.png   from KYOW (2x walk frames); else <dir>_<n>.png from GEMD.pc / GEMD.npc
-           art/people/<id>/battle_<n>.png     from GEMD.pc[id].battle
-  foes     art/foes/<id>/battle_<n>@2x.png    from KYART2.idl / KYART2.en; else battle_0.png from GEMD.en
+           art/people/<id>/battle_<n>@2x.png  from KYHB.h2 (ready, speaking, victory, hurt); else battle_<n>.png from GEMD.pc
+  foes     art/foes/<id>/battle_<n>@2x.png    from KYART2.idl / KYART2.en; else battle_<n>.png from GEMA.idle or GEMD.en
+  vfx      art/vfx/<name>/fx_<n>@2x.png       from RMVFX (the effect drawn over a foe when a root is spoken)
   land     art/land/<key>@2x.png              from KYLAND; a name matches itself, its numbered kinds (tree_lafken ->
                                               tree_lafken_0..2) and their variants (tree_koyam_0@rimu)
   bg       art/bg/<name>.webp                 from KYBG
@@ -28,10 +29,10 @@ def main():
     a=sys.argv[1:]
     if len(a)<2:sys.exit(__doc__)
     src,pack=a[0],a[1];opt=lambda k:[x for x in (a[a.index(k)+1].split(',') if k in a else []) if x]
-    G=load(src,'gemini.js','GEMD');OW=load(src,'kuyowart.js','KYOW');LAND=load(src,'kuyland.js','KYLAND');BG=load(src,'kuybgs.js','KYBG');A2=load(src,'kuyart2x.js','KYART2')
+    G=load(src,'gemini.js','GEMD');OW=load(src,'kuyowart.js','KYOW');LAND=load(src,'kuyland.js','KYLAND');BG=load(src,'kuybgs.js','KYBG');A2=load(src,'kuyart2x.js','KYART2');HB=load(src,'kuyherob_data.js','KYHB');GA=load(src,'gemanim.js','GEMA');VF=load(src,'kuyvfx.js','RMVFX')
     if '--list' in a:
         print('people (2x walk):',', '.join(OW));print('people (1x):',', '.join(list(G.get('pc',{}))+list(G.get('npc',{}))))
-        print('foes:',', '.join(G.get('en',{})));print('foes (2x):',', '.join(A2.get('en',{})));print('land:',', '.join(LAND));print('bg:',', '.join(BG));return
+        print('foes:',', '.join(G.get('en',{})));print('foes (2x):',', '.join(A2.get('en',{})));print('land:',', '.join(LAND));print('bg:',', '.join(BG));print('vfx:',', '.join(VF));return
     n=0;miss=[]
     for pid in opt('--people'):
         d=os.path.join(pack,'art','people',pid);got=False
@@ -40,18 +41,25 @@ def main():
             fr=OW.get(pid,{}).get(dr);hi=bool(fr)
             if not fr:fr=one.get(dr)
             for i,u in enumerate(fr or []):put(os.path.join(d,'%s_%d%s.png'%(dr,i,'@2x' if hi else '')),u);n+=1;got=True
-        for i,u in enumerate(one.get('battle') or []):put(os.path.join(d,'battle_%d.png'%i),u);n+=1;got=True
+        hb=HB.get('h2',{}).get(pid)
+        for i,u in enumerate(hb or one.get('battle') or []):put(os.path.join(d,'battle_%d%s.png'%(i,'@2x' if hb else '')),u);n+=1;got=True
         if not got:miss.append('people:'+pid)
     for fid in opt('--foes'):
         d=os.path.join(pack,'art','foes',fid);fr=A2.get('idl',{}).get(fid) or ([A2['en'][fid]] if fid in A2.get('en',{}) else None)
         if fr:
             for i,u in enumerate(fr):put(os.path.join(d,'battle_%d@2x.png'%i),u);n+=1
+        elif fid in GA.get('idle',{}):
+            for i,u in enumerate(GA['idle'][fid]):put(os.path.join(d,'battle_%d.png'%i),u);n+=1
         elif fid in G.get('en',{}):put(os.path.join(d,'battle_0.png'),G['en'][fid]);n+=1
         else:miss.append('foes:'+fid)
     for key in opt('--land'):
         ks=[k for k in LAND if k==key or k.split('@')[0]==key or re.fullmatch(re.escape(key)+r'_\d+(@.*)?',k)]
         if not ks:miss.append('land:'+key)
         for k in ks:put(os.path.join(pack,'art','land',k+'@2x.png'),LAND[k]);n+=1
+    for name in opt('--vfx'):
+        if name in VF:
+            for i,u in enumerate(VF[name]):put(os.path.join(pack,'art','vfx',name,'fx_%d@2x.png'%i),u);n+=1
+        else:miss.append('vfx:'+name)
     for name in opt('--bg'):
         if name in BG:put(os.path.join(pack,'art','bg',name+'.webp'),BG[name]);n+=1
         else:miss.append('bg:'+name)

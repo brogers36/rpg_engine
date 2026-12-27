@@ -5,7 +5,9 @@
    in cfg.verbs, its endings and how a root and an ending join:
      cfg.verbs={ endings:[{m:'-x',n:1,es:'a uno',en:'to one'},{m:'-y',n:2,...},{m:'-z',n:3,...}],   n:3 means "three or more"
                  form:(root,ending)=>'the spoken command' }
-   A root: {m:'root-',es,en,pow:1}  pow multiplies the damage; fx:'sleep'|'weak' with turns:N adds a state.
+   A root: {m:'root-',es,en,pow:1}  pow multiplies the damage; fx:'sleep'|'weak' with turns:N adds a state;
+   vfx:'name' plays the drawn effect art/vfx/<name>/ over each foe (default: the root's own id); color tints the
+   engine's sparks when there is no drawn effect.
    The player knows the roots in S.roots. A wrong ending for the number of foes loses the turn.
    ============================================================ */
 NB.rules('verbs',{
@@ -24,15 +26,16 @@ NB.rules('verbs',{
         if(ei===null)return again();
         const e=V.endings[ei],spoken=V.form(root,e);
         const speak=targets=>{
-          B.target=null;showBanner(spoken,'');sfx('cast');
+          B.target=null;
           const fits=e.n>=3?alive.length>=3:alive.length>=e.n&&targets.length===e.n;
-          if(!fits){B.float(B.hx,B.hy-34,'…','#a8c8f8');return B.wait(30,()=>say(TL('bMiss',spoken),done))}
-          B.wait(22,()=>{for(const f of targets){
-              if(root.fx==='sleep')f.st.sleep=root.turns||2;else if(root.fx==='weak')f.st.weak=root.turns||2;
-              const pw=root.pow===undefined?1:root.pow;
-              if(pw>0)B.hitFoe(f,Math.max(1,NB.stat.atk()*pw*(.85+Math.random()*.3)-(f.def.def||0))*(targets.length>1?.8:1));
-              else{f.flash=10;B.float(f.x,f.y-(f.def.size||28),root.fx==='sleep'?'z z':'↓','#a8c8f8')}}
-            NB.emit('spoken',root,e,targets);done()})};
+          if(!fits)return B.speak(spoken,[],null,()=>say(TL('bMiss',spoken),done));   // the word falls apart in the air
+          B.speak(spoken,targets,f=>{   // as the word reaches each foe
+            const sz=f.def.size||28,pw=root.pow===undefined?1:root.pow;
+            B.vfx(root.vfx||pick[1],f.x,f.y-sz/2,root.color);
+            if(root.fx==='sleep')f.st.sleep=root.turns||2;else if(root.fx==='weak')f.st.weak=root.turns||2;
+            if(pw>0)B.hitFoe(f,Math.max(1,NB.stat.atk()*pw*(.85+Math.random()*.3)-(f.def.def||0))*(targets.length>1?.8:1));
+            else{f.flash=10;sfx(root.fx==='sleep'?'sleep':'block')}
+          },()=>{NB.emit('spoken',root,e,targets);done()})};
         if(e.n===1&&alive.length>1){   // one foe among several: point at it
           const opts=alive.map((f,i)=>({m:(f.def.m||G(f.def))+' '+(i+1),v:i}));
           choose(L('',spoken,...NB.cfg.langs.map(l=>NB.strings.bWho[l])),opts,ti=>{if(ti===null){B.target=null;return again()}speak([alive[ti]])},true,false,(i)=>{B.target=alive[i]})}

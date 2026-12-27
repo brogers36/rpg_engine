@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='d8c3c9e-202612262115';</script>
+<script>window.NB_BUILD='6a213b7-202612262201';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -82,7 +82,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
   </div>
 </div></div>
 <script>const ART={};function __art(o){Object.assign(ART,o)}</script>
-<script src="a/d97db42bd78d.js"></script>
+<script src="a/0df8c1d6faba.js"></script>
 
 <script>
 /* ============================================================
@@ -91,7 +91,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.3.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.4.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -1194,96 +1194,141 @@ function drawHUD(c){
 let B=null;
 function startBattle(party,opts){
   opts=opts||{};if(mode==='battle')return;
-  const n=party.length;
   B={opts,foes:party.map((id,i)=>{const d=NB.foes[id];if(!d)throw new Error('Nodnarb: no foe "'+id+'"');
-      return{id,def:d,hp:d.hp,max:d.hp,st:{},flash:0,shake:0,dead:false,i,x:0,y:0}}),
-    rules:NB.rulesets[opts.rules||(M&&M.rules)||NB.cfg.rules],t:0,timers:[],floats:[],heroShake:0,heroFlash:0,over:false,turn:0,prevSong:AU.name,
+      return{id,def:d,hp:d.hp,max:d.hp,st:{},flash:0,shake:0,dead:false,i,x:0,y:0,ox:0,oy:0,alpha:1,sq:1}}),
+    rules:NB.rulesets[opts.rules||(M&&M.rules)||NB.cfg.rules],t:0,timers:[],floats:[],fx:[],tw:[],quake:0,over:false,turn:0,prevSong:AU.name,
+    hero:{pose:'idle',poseT:0,ox:0,oy:0,flash:0,alpha:1},
     alive(){return this.foes.filter(f=>!f.dead)},
     wait(fr,cb){this.timers.push([this.t+fr,cb])},
+    /* wait until every animation in flight has ended (a foe leaving, a word in the air), then a little more */
+    settle(fr,cb){const chk=()=>{if(this.fx.some(e=>e.hold)||this.tw.length||this.foes.some(f=>f.dying))this.wait(4,chk);else this.wait(fr,cb)};chk()},
     msg(lines,cb){say(lines,cb)},
-    float(x,y,txt,col){this.floats.push({x,y,txt:String(txt),col:col||'#fff',t:0})},
-    hitFoe(f,d){d=Math.max(0,Math.round(d));f.hp=Math.max(0,f.hp-d);f.flash=14;f.shake=10;this.float(f.x,f.y-(f.def.size||28),d,'#ffe48a');sfx('hit');if(f.hp<=0){f.dead=true;f.fade=30}},
-    hitHero(d){d=Math.max(0,Math.round(d));S.hp=Math.max(0,S.hp-d);this.heroShake=10;this.heroFlash=14;this.float(this.hx,this.hy-30,d,'#ff8a8a');sfx('hurt')},
-    healHero(d){S.hp=Math.min(NB.stat.maxHP(),S.hp+d);this.float(this.hx,this.hy-30,'+'+d,'#a0f0b8');sfx('heal')}};
+    float(x,y,txt,col){this.floats.push({x,y,txt:String(txt),col:col||'#fff',t:0,vy:-2.2,vx:(Math.random()-.5)*.8})},
+    /* move a value over some frames: B.tween(foe,'ox',-40,12,'out',then) */
+    tween(o,k,to,fr,ease,cb){this.tw.push({o,k,a:o[k],b:to,t:0,n:Math.max(1,fr),ease:ease||'io',cb})},
+    hitFoe(f,d){d=Math.max(0,Math.round(d));f.hp=Math.max(0,f.hp-d);f.flash=14;f.shake=10;this.float(f.x,f.y-(f.def.size||28),d,'#ffe48a');sfx('hit');
+      f.ox=-5;this.tween(f,'ox',0,10,'out');hitSparks(this,f.x,f.y-(f.def.size||28)/2,'#fff0b0',8);if(d>=f.max*.3)this.quake=10;
+      if(f.hp<=0)foeDefeat(this,f)},
+    hitHero(d){d=Math.max(0,Math.round(d));S.hp=Math.max(0,S.hp-d);const h=this.hero;h.flash=14;h.pose='hurt';h.poseT=26;h.ox=6;this.tween(h,'ox',0,14,'out');
+      this.float(this.hx,this.hy-48,d,'#ff8a8a');hitSparks(this,this.hx-4,this.hy-26,'#ff9a8a',7);sfx('hurt');if(d>=NB.stat.maxHP()*.25)this.quake=10},
+    healHero(d){S.hp=Math.min(NB.stat.maxHP(),S.hp+d);this.float(this.hx,this.hy-48,'+'+d,'#a0f0b8');sfx('heal');
+      for(let i=0;i<10;i++)this.fx.push({t:0,n:34+i*2,x:this.hx-12+Math.random()*24,y:this.hy-4,draw(c){const y=this.y-this.t*.9;c.fillStyle='rgba(160,240,184,'+(1-this.t/this.n).toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y),1,3);c.fillRect(Math.round(this.x)-1,Math.round(y)+1,3,1)}})},
+    /* the hero speaks a word at some foes: it flies to each of them; hit(foe) runs as it lands, then done() */
+    speak(word,targets,hit,done){speakWord(this,word,targets,hit,done)},
+    /* a foe strikes the hero: it draws back, rushes in, lands the blow (dmg) and returns */
+    strike(f,dmg,done){foeStrike(this,f,dmg,done)},
+    /* play a drawn effect (art/vfx/<name>/fx_<n>.png) over a point, or the engine's sparks if there is none */
+    vfx(name,x,y,col){const set=name&&NB.art.set('vfx',name);if(set&&set.fx&&okIm(set.fx[0]))this.fx.push({t:0,n:set.fx.length*5,x,y,draw(c){const fr=set.fx[Math.min(set.fx.length-1,Math.floor(this.t/5))];if(okIm(fr)){const w=fr.im.naturalWidth*fr.k,h=fr.im.naturalHeight*fr.k;c.drawImage(fr.im,Math.round(this.x-w/2),Math.round(this.y-h/2),w,h)}}});
+      else hitSparks(this,x,y,col||'#a8c8f8',14)}};
   if(!B.rules)throw new Error('Nodnarb: no battle rules "'+(opts.rules||NB.cfg.rules)+'"');
   for(const k in held)held[k]=0;
-  mode='battle';fade=1;$('mbtn').style.display='none';banner.style.display='none';sfx('enc');
+  /* the way in: the map is caught as a picture and spun away, as the world is pulled into the fight */
+  B.snap=mk(LO.width,LO.height)[0];B.snap.getContext('2d').drawImage(LO,0,0);B.intro=34;
+  mode='battle';$('mbtn').style.display='none';banner.style.display='none';sfx('swirl');
   playSong(opts.song||(opts.boss&&NB.cfg.bossSong)||(M&&M.battleSong)||NB.cfg.battleSong||AU.name);
   NB.emit('battleStart',B);
   const go=()=>B.rules.intro?B.rules.intro(B,playerTurn):playerTurn();
-  B.wait(40,go)}
-function playerTurn(){if(battleEnd())return;B.turn++;B.phase='player';B.rules.playerTurn(B,()=>B.wait(26,foesTurn))}
+  B.wait(34+30,go)}
+function playerTurn(){if(battleEnd())return;B.turn++;B.phase='player';B.rules.playerTurn(B,()=>B.settle(14,foesTurn))}
 function foesTurn(){
   if(battleEnd())return;B.phase='foes';const q=B.alive();
   const next=()=>{if(battleEnd())return;const f=q.shift();if(!f)return B.wait(10,playerTurn);if(f.dead)return next();
-    if(f.st.sleep>0){f.st.sleep--;B.float(f.x,f.y-(f.def.size||28),'z z',"#a8c8f8");return B.wait(30,next)}
-    if(B.rules.foeTurn)B.rules.foeTurn(B,f,()=>B.wait(24,next));else{foeAttack(f);B.wait(40,next)}};
+    if(f.st.sleep>0){f.st.sleep--;return B.wait(26,next)}
+    if(B.rules.foeTurn)B.rules.foeTurn(B,f,()=>B.settle(12,next));else foeAttack(f,()=>B.settle(12,next))};
   next()}
-function foeAttack(f){let a=f.def.atk||3;if(f.st.weak>0){f.st.weak--;a=Math.ceil(a/2)}
-  f.lunge=12;B.hitHero(Math.max(1,a+rnd(2)-NB.stat.def()-(B.guard?2:0)))}
+function foeAttack(f,done){let a=f.def.atk||3;if(f.st.weak>0){f.st.weak--;a=Math.ceil(a/2)}
+  B.strike(f,Math.max(1,a+rnd(2)-NB.stat.def()-(B.guard?2:0)),done)}
 function battleEnd(){
   if(!B||B.over)return true;
-  if(S.hp<=0){B.over=true;B.wait(40,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
-  if(!B.alive().length){B.over=true;B.wait(45,()=>{
+  if(S.hp<=0){B.over=true;B.hero.pose='hurt';B.hero.poseT=9999;B.tween(B.hero,'alpha',.35,40,'io');B.wait(50,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
+  if(!B.alive().length){B.over=true;B.settle(20,()=>{
       let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;gold+=f.def.gold||0}
-      S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');
+      S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');B.hero.pose='win';B.hero.poseT=9999;
+      for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
       const lines=[TL('win',xp,gold,NB.cfg.currency.m||G(NB.cfg.currency))];if(up)lines.push(TL('lvl',S.lvl));
       if(B.rules.won){const more=B.rules.won(B);if(more)lines.push(...more)}
-      say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()})});return true}
+      B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
   return false}
-function runAway(){B.over=true;sfx('door');say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120})}
+function runAway(){B.over=true;sfx('door');B.hero.flip=true;B.tween(B.hero,'ox',LW,26,'in');B.wait(28,()=>say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120}))}
 function endBattle(){const s=B.prevSong;B=null;mode='map';fade=1;$('mbtn').style.display='block';menu.style.display='none';if(M&&M.song)playSong(M.song);else if(s)playSong(s)}
 function defeat(){S.hp=NB.stat.maxHP();loadMap(S.save.map,S.save.x,S.save.y);persist();say(TL('wake'))}
 
+const EASE={io:x=>x*x*(3-2*x),out:x=>1-(1-x)*(1-x),'in':x=>x*x,lin:x=>x};
 function updateBattle(){
-  B.t++;
+  B.t++;if(B.intro>0)B.intro--;
   for(let i=B.timers.length-1;i>=0;i--)if(B.timers[i][0]<=B.t){const cb=B.timers[i][1];B.timers.splice(i,1);cb();if(!B)return}
-  for(const f of B.foes){if(f.flash>0)f.flash--;if(f.shake>0)f.shake--;if(f.lunge>0)f.lunge--;if(f.dead&&f.fade>0)f.fade--}
-  if(B.heroShake>0)B.heroShake--;if(B.heroFlash>0)B.heroFlash--;
-  for(const fl of B.floats)fl.t++;B.floats=B.floats.filter(fl=>fl.t<50)}
+  for(let i=B.tw.length-1;i>=0;i--){const w=B.tw[i];w.t++;const x=Math.min(1,w.t/w.n);w.o[w.k]=w.a+(w.b-w.a)*EASE[w.ease](x);if(x>=1){B.tw.splice(i,1);if(w.cb){w.cb();if(!B)return}}}
+  for(const f of B.foes){if(f.flash>0)f.flash--;if(f.shake>0)f.shake--;if(f.frags)stepFrags(f)}
+  const h=B.hero;if(h.flash>0)h.flash--;if(h.poseT>0&&--h.poseT===0)h.pose='idle';
+  if(B.quake>0)B.quake--;
+  for(const e of B.fx){e.t++;if(e.step)e.step()}B.fx=B.fx.filter(e=>e.t<e.n);
+  for(const fl of B.floats){fl.t++;fl.x+=fl.vx;fl.y+=fl.vy;fl.vy=Math.min(1.2,fl.vy+.16)}B.floats=B.floats.filter(fl=>fl.t<46)}
 function drawBattle(c){
   const gy=118;
+  if(B.intro>0){   // the map spins away into the dark
+    const k=1-B.intro/34,z=1+k*k*2.4;c.fillStyle='#000';c.fillRect(0,0,LW,LH);c.save();c.translate(LW/2,LH/2);c.rotate(k*k*5);c.scale(z,z);c.globalAlpha=1-k*k;
+    c.drawImage(B.snap,-LW/2,-LH/2,LW,LH);c.restore();c.globalAlpha=1;
+    if(B.intro<6){c.fillStyle='rgba(255,255,255,'+((6-B.intro)/6).toFixed(2)+')';c.fillRect(0,0,LW,LH)}return}
+  c.save();if(B.quake>0)c.translate(B.quake%4<2?2:-2,B.quake%3?1:-1);
   if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){
     const bg=M&&M.battle&&M.battle.bg&&NB.art.file('art/bg/'+M.battle.bg);
     if(bg&&okIm(bg)){const iw=bg.im.naturalWidth,ih=bg.im.naturalHeight,sw=Math.min(iw,LW*ih/LH);c.drawImage(bg.im,(iw-sw)/2,0,sw,ih,0,0,LW,LH)}   // a painted backdrop, cut to the screen's width
     else c.drawImage(battleBackdrop(gy),0,0)}
   /* stage positions: foes on the left, the hero on the right */
-  const n=B.foes.length;
   B.foes.forEach((f,i)=>{f.x=Math.round(LW*.14+(i%3)*(LW*.17)+(Math.floor(i/3)*18));f.y=gy+8+(i%3)*7+Math.floor(i/3)*14+(i%2?5:0)});
   B.hx=Math.round(LW*.8);B.hy=gy+18;
   const order=B.foes.slice().sort((a,b)=>a.y-b.y);
-  for(const f of order){if(f.dead&&!(f.fade>0))continue;
-    const sx=(f.shake>0?(f.shake%4<2?2:-2):0)+(f.lunge>0?Math.round(Math.sin(f.lunge/12*Math.PI)*14):0),bob=f.def.fly?Math.round(Math.sin((B.t+f.i*20)/14)*3)-10:0;
-    c.save();if(f.dead)c.globalAlpha=f.fade/30;
-    c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(f.x,f.y,(f.def.size||28)*.45,4,0,0,6.283);c.fill();
-    drawFoe(c,f,f.x+sx,f.y+bob);c.restore();
+  for(const f of order){const sz=f.def.size||28;
+    if(f.frags){drawFrags(c,f);continue}
+    if(f.gone)continue;
+    const sx=(f.shake>0?(f.shake%4<2?2:-2):0)+f.ox,bob=(f.def.fly?Math.round(Math.sin((B.t+f.i*20)/14)*3)-10:0)+f.oy,asleep=f.st.sleep>0&&!f.dead;
+    c.save();c.globalAlpha=f.alpha;
+    ell(c,f.x+f.ox,f.y,sz*.4,3.6,'rgba(0,10,20,.32)');
+    if(asleep)c.filter='brightness(.72) saturate(.7)';
+    drawFoe(c,f,f.x+sx,f.y+bob,f.flip);c.restore();
+    if(asleep&&B.t%34===0)B.fx.push({t:0,n:50,x:f.x+sz*.2,y:f.y-sz,draw(c2){const a=1-this.t/this.n,x=this.x+Math.sin(this.t/8)*3+this.t*.2,y=this.y-this.t*.5;c2.font='bold '+(6+Math.floor(this.t/16))+'px ui-monospace,Menlo,monospace';c2.fillStyle='rgba(20,20,60,'+a.toFixed(2)+')';c2.fillText('z',x+1,y+1);c2.fillStyle='rgba(200,224,255,'+a.toFixed(2)+')';c2.fillText('z',x,y)}});
     if(!f.dead){const w=28,hp=f.hp/f.max;c.fillStyle='#000';c.fillRect(f.x-w/2-1,f.y+6,w+2,4);c.fillStyle='#4a2030';c.fillRect(f.x-w/2,f.y+7,w,2);c.fillStyle=hp>.5?'#58d868':hp>.25?'#f8d848':'#e83848';c.fillRect(f.x-w/2,f.y+7,Math.round(w*hp),2);
-      if(B.target===f&&frame%20<12){c.fillStyle='#ffe48a';c.fillRect(f.x-2,f.y-(f.def.size||28)-12+bob,4,4);c.fillRect(f.x-1,f.y-(f.def.size||28)-8+bob,2,2)}}}
-  const hs=B.heroShake>0?(B.heroShake%4<2?2:-2):0,hd=NB.cfg.heroes[S.hero],hset=hd.pic&&NB.art.set('people',hd.pic);
-  if(!(B.heroFlash>0&&B.heroFlash%4<2)){
-    ell(c,B.hx+hs,B.hy,13,3.6,'rgba(0,10,20,.32)');
-    const bf=hset&&hset.battle&&hset.battle[Math.floor(B.t/12)%hset.battle.length];
-    if(okIm(bf))drawFrame(c,bf,false,B.hx+hs,B.hy+1);                                    // the hero's own battle pose
-    else{const he={look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:'left',moving:false,ghost:1};c.save();c.translate(B.hx+hs,B.hy);c.scale(2,2);drawActor(c,he,-8,-16);c.restore()}}
-  if(M&&!M.indoor){const w=wxNow();if(w&&w!=='sun')drawWeather(c,w,0,0,LW,LH)}
+      if(f.st.weak>0){c.fillStyle='#a8c8f8';c.fillRect(f.x+w/2+3,f.y+6,3,1);c.fillRect(f.x+w/2+4,f.y+7,1,3);c.fillRect(f.x+w/2+3,f.y+8,3,1);c.fillRect(f.x+w/2+4,f.y+10,1,1)}
+      if(B.target===f&&frame%20<12){c.fillStyle='#ffe48a';c.fillRect(f.x-2,f.y-sz-12+bob,4,4);c.fillRect(f.x-1,f.y-sz-8+bob,2,2)}}}
+  drawBattleHero(c);
+  for(const e of B.fx)if(e.t>=0)e.draw(c);
   c.font='bold 8px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='alphabetic';
   /* names: repeats of the same foe share one label with ×2/×3, as in the games */
   const seen={};for(const f of B.alive()){(seen[f.id]=seen[f.id]||[]).push(f)}
   let ly=12;for(const id in seen){const l=seen[id],nm=(l[0].def.m||G(l[0].def))+(l.length>1?' ×'+l.length:'');c.fillStyle='#000';c.fillText(nm,LW*.3+1,ly+1);c.fillStyle='#fff';c.fillText(nm,LW*.3,ly);ly+=10}
-  for(const fl of B.floats){const y=fl.y-fl.t*.5;c.globalAlpha=fl.t>35?(50-fl.t)/15:1;c.fillStyle='#000';c.fillText(fl.txt,fl.x+1,y+1);c.fillStyle=fl.col;c.fillText(fl.txt,fl.x,y)}
+  c.font='bold 9px ui-monospace,Menlo,monospace';
+  for(const fl of B.floats){c.globalAlpha=fl.t>32?(46-fl.t)/14:1;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1]]){c.fillStyle='#000';c.fillText(fl.txt,fl.x+dx,fl.y+dy)}c.fillStyle=fl.col;c.fillText(fl.txt,fl.x,fl.y)}
   c.globalAlpha=1;c.textAlign='left';
+  if(M&&!M.indoor){const w=wxNow();if(w&&w!=='sun')drawWeather(c,w,0,0,LW,LH)}
+  c.restore();
+  if(B.t<34+14){c.fillStyle='rgba(255,255,255,'+Math.max(0,(48-B.t)/14).toFixed(2)+')';c.fillRect(0,0,LW,LH)}
   NB.emit('battleDraw',c,B)}
-function drawFoe(c,f,x,y){
+/* the hero on the stage. With four drawn battle frames they are the poses ready, speaking, victory, hurt (the
+   order the games' sheets use); with fewer, or none, the first frame or the engine's own figure stands in. */
+const POSE={idle:0,cast:1,win:2,hurt:3};
+function drawBattleHero(c){
+  const h=B.hero,hd=NB.cfg.heroes[S.hero],set=hd.pic&&NB.art.set('people',hd.pic),x=B.hx+h.ox,y=B.hy+h.oy;
+  if(h.flash>0&&h.flash%4<2&&h.pose!=='win')return;
+  const breathe=h.pose==='idle'&&Math.floor(B.t/26)%2?1:0;
+  c.save();c.globalAlpha=h.alpha;ell(c,x,B.hy,13,3.6,'rgba(0,10,20,.32)');
+  const fr=set&&set.battle&&(set.battle.length>=4?set.battle[POSE[h.pose]]:set.battle[0]);
+  if(okIm(fr)){const hop=h.pose==='win'?-Math.abs(Math.round(Math.sin(B.t/7)*4)):0;drawFrame(c,fr,!!h.flip,x,y+1+breathe+hop)}
+  else{const he={look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:h.flip?'right':'left',moving:h.pose==='win',ghost:1};c.translate(x+(h.pose==='cast'?-3:0),y+breathe);c.scale(2,2);drawActor(c,he,-8,-16)}
+  c.restore()}
+function drawFoe(c,f,x,y,flip){
   const d=f.def,sz=d.size||28,white=f.flash>0&&f.flash%4<2;
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   const set=d.pic&&NB.art.set('foes',d.pic);
-  if(set&&set.battle){const fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
-    if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=fr.im.naturalWidth*fr.k*k,X=Math.round(x-w/2),Y=Math.round(y-sz+2);   // drawn sz pixels high, feet on the ground
-      c.drawImage(white?whiteOf(fr.im):fr.im,X,Y,w,sz);return}}
+  if(set&&set.battle){let fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
+    if(f.defK!==undefined&&set.defeat)fr=set.defeat[Math.floor(f.defK)]||fr;
+    flip=(d.faces||'left')==='left'?!flip:!!flip;   // drawn foes face left on their sheets; on the stage they face the hero
+    if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=fr.im.naturalWidth*fr.k*k,X=Math.round(x-w/2),Y=Math.round(y-sz+2),src=white?whiteOf(fr.im):fr.im;   // drawn sz pixels high, feet on the ground
+      if(flip){c.save();c.translate(X+w,Y);c.scale(-1,1);c.drawImage(src,0,0,w,sz);c.restore()}else c.drawImage(src,X,Y,w,sz);return}}
   if(d.sheet&&NB.art.sheets[d.sheet]&&NB.art.ready(NB.art.sheets[d.sheet].src)){const sh=NB.art.sheets[d.sheet],im=NB.art.img(sh.src),fr=Math.floor(B.t/10)%sh.frames,w=sh.fw*sh.scale,h=sh.fh*sh.scale;
     if(!white)c.drawImage(im,fr*sh.fw,0,sh.fw,sh.fh,Math.round(x-w/2),Math.round(y-h),w,h);return}
   /* no art: the engine's shadow creature in the foe's colour, so a game can be played before it is drawn */
-  const cv2=foeCanvas(d.color||'#5a3a7a',sz,d.eye,Math.floor((B.t+f.i*9)/14)%2,white);c.drawImage(cv2,Math.round(x-sz/2),Math.round(y-sz))}
+  const cv2=foeCanvas(d.color||'#5a3a7a',sz,d.eye,Math.floor((B.t+f.i*9)/14)%2,white);
+  if(flip){c.save();c.translate(Math.round(x+sz/2),Math.round(y-sz));c.scale(-1,1);c.drawImage(cv2,0,0);c.restore()}else c.drawImage(cv2,Math.round(x-sz/2),Math.round(y-sz))}
 /* the backdrop when the pack paints none: painted once per map and screen width, from the map's palette.
    Outdoors: a dithered sky with clouds, far hills, a line of the map's trees, grass. Indoors or underground
    (a map whose floor is slab floor): a rock wall and the slab floor. A map can set battle:{sky:[top,bottom]}. */
@@ -1311,13 +1356,96 @@ function battleBackdrop(gy){
   return PCACHE[key]=cv2}
 
 /* ============================================================
+   NODNARB · battle animation
+   What moves in a fight: the spoken word that flies from the hero to the foes, drawn effects over the foes
+   (the games' src/kuyvfx.js frames), a foe rushing in to strike, and the ways a foe goes down:
+     defeat:'leave'    it turns and runs off the stage (the default: the word told it to go)
+     defeat:'fade'     it thins out and rises (spirits, mist)
+     defeat:'shatter'  it cracks and breaks into pieces that fall, bounce and settle (the default for a boss);
+                       the pieces are a Voronoi fracture of its own picture, as in the games' src/defeat.js
+     drawn frames      if the pack has art/foes/<id>/defeat_<n>.png, those frames play instead (the games'
+                       painted boss sequences: struck, cracking, breaking apart, what is left)
+   A rule set calls B.speak(), B.strike(), B.vfx(); B.hitFoe() starts a defeat when a foe's strength runs out.
+   ============================================================ */
+function hitSparks(B,x,y,col,n){const ps=[];for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1+Math.random()*2.2;ps.push([Math.cos(a)*v,Math.sin(a)*v-.6])}
+  B.fx.push({t:0,n:16,draw(c){const k=this.t/this.n;c.fillStyle=col;c.globalAlpha=1-k;for(const [vx,vy] of ps){const px=x+vx*this.t,py=y+vy*this.t+.12*this.t*this.t;c.fillRect(Math.round(px),Math.round(py),k<.4?2:1,k<.4?2:1)}
+    if(this.t<4){c.fillStyle='#fff';c.globalAlpha=.8-this.t*.2;for(let q=0;q<4;q++){const a=q*1.5708+.6;c.fillRect(Math.round(x+Math.cos(a)*(3+this.t*3))-1,Math.round(y+Math.sin(a)*(3+this.t*3))-1,3,3)}}c.globalAlpha=1}})}
+function wordText(c,word,x,y,a,col){c.font='bold 10px ui-monospace,Menlo,monospace';c.textAlign='center';c.textBaseline='middle';c.globalAlpha=a;
+  c.fillStyle='#1a1030';for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1]])c.fillText(word,x+dx,y+dy);c.fillStyle=col;c.fillText(word,x,y);c.globalAlpha=1;c.textAlign='left';c.textBaseline='alphabetic'}
+/* the spoken word in the air: it leaves the hero's hand and arcs to each foe it is said to */
+function speakWord(B,word,targets,hit,done){
+  const h=B.hero;h.pose='cast';h.poseT=34;sfx('cast');const x0=B.hx-20,y0=B.hy-34;let last=0;
+  const fly=(x1,y1,n,i,land)=>{B.fx.push({t:-i*4,n,hold:1,
+    draw(c){const k=EASE.io(this.t/this.n),x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-Math.sin(k*Math.PI)*18;
+      for(let q=3;q>0;q--){const kq=Math.max(0,k-q*.05),xq=x0+(x1-x0)*kq,yq=y0+(y1-y0)*kq-Math.sin(kq*Math.PI)*18;wordText(c,word,Math.round(xq),Math.round(yq),.16*(4-q)/3,'#a8c8f8')}
+      glow(c,x,y,14,.5);wordText(c,word,Math.round(x),Math.round(y),1,B.t%6<3?'#ffe9b0':'#ffffff')},
+    step(){if(this.t===this.n-1)land()}})};
+  if(targets.length){targets.forEach((f,i)=>{const n=22;last=Math.max(last,n+i*4);fly(f.x,f.y-(f.def.size||28)/2,n,i,()=>hit(f))});B.wait(last+2,done)}
+  else{   // a word that fits no one: it reaches the middle of the stage, loses its light and falls apart
+    const fs=B.alive(),x1=fs.reduce((a,f)=>a+f.x,0)/Math.max(1,fs.length)+18,y1=B.hy-40;
+    fly(x1,y1,22,0,()=>{sfx('bad');const cs=[...word].map((ch,i)=>({ch,x:x1+(i-word.length/2)*6,y:y1,vx:(Math.random()-.5)*1.4,vy:-Math.random()*1.5,a:0,va:(Math.random()-.5)*.3}));
+      B.fx.push({t:0,n:44,hold:1,draw(c){c.font='bold 10px ui-monospace,Menlo,monospace';c.globalAlpha=1-this.t/this.n;for(const q of cs){c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.a);c.fillStyle='#1a1030';c.fillText(q.ch,1,1);c.fillStyle='#9a9ab0';c.fillText(q.ch,0,0);c.restore()}c.globalAlpha=1},
+        step(){for(const q of cs){q.x+=q.vx;q.y+=q.vy;q.vy+=.18;q.a+=q.va;if(q.y>B.hy+4){q.y=B.hy+4;q.vy*=-.3;q.vx*=.6}}}})});
+    B.wait(22+46,done)}}
+/* a foe draws back, rushes at the hero, lands its blow and returns to its place */
+function foeStrike(B,f,dmg,done){
+  const reach=B.hx-26-f.x,up=f.def.fly?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
+  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,6,'in')});
+    B.tween(f,'ox',reach,12,'in',()=>{if(off())return done&&done();B.hitHero(dmg);
+      B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(B.hx-18+k*6,B.hy-44+k*8);c.lineTo(B.hx+6-k*4,B.hy-10-k*6);c.stroke();c.lineWidth=1}});
+      B.wait(6,()=>{if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
+/* the foe's picture as it stands on the stage, on a canvas (for breaking it apart) */
+function foeImage(f){const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic),fr=set&&set.battle&&set.battle[0];
+  if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=Math.round(fr.im.naturalWidth*fr.k*k),[cv2,c]=mk(w,sz);if((d.faces||'left')==='left'){c.translate(w,0);c.scale(-1,1)}c.drawImage(fr.im,0,0,w,sz);return cv2}
+  const src=foeCanvas(d.color||'#5a3a7a',sz,d.eye,0,false),[cv2,c]=mk(sz,sz);c.drawImage(src,0,0);return cv2}
+/* a Voronoi fracture (after the games' dFrac): n seeds on the picture; every pixel goes to its nearest seed, with a little
+   noise so the edges come out jagged like real breaks */
+function fracture(cv2,n){const W=cv2.width,H=cv2.height,px=cv2.getContext('2d').getImageData(0,0,W,H).data,pts=[];
+  for(let j=0;j<W*H;j++)if(px[j*4+3]>10)pts.push(j);if(!pts.length)return [];
+  const seeds=[];for(let i=0;i<n;i++){const j=pts[Math.floor(Math.random()*pts.length)];seeds.push([j%W,(j/W)|0])}
+  const own=new Int16Array(pts.length),bb=seeds.map(()=>[1e9,1e9,-1,-1,0,0,0]);
+  for(let q=0;q<pts.length;q++){const j=pts[q],x=j%W,y=(j/W)|0,nz=((x*73856093^y*19349663)>>>0)%100/100*6;let bi=0,bd=1e18;
+    for(let s=0;s<seeds.length;s++){const dx=x-seeds[s][0],dy=y-seeds[s][1],d2=dx*dx+dy*dy,dd=d2+nz*Math.sqrt(d2);if(dd<bd){bd=dd;bi=s}}
+    own[q]=bi;const b=bb[bi];if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;b[4]+=x;b[5]+=y;b[6]++}
+  const fr=bb.map(b=>{if(!b[6])return null;const w=b[2]-b[0]+1,h=b[3]-b[1]+1,[k,g]=mk(w,h);return {cv:k,g,im:g.createImageData(w,h),ox:b[0],oy:b[1],w,h,cx:b[4]/b[6],cy:b[5]/b[6]}});
+  for(let q=0;q<pts.length;q++){const p=fr[own[q]],j=pts[q],x=j%W,y=(j/W)|0,i=j*4,o=((y-p.oy)*p.w+(x-p.ox))*4;p.im.data[o]=px[i];p.im.data[o+1]=px[i+1];p.im.data[o+2]=px[i+2];p.im.data[o+3]=px[i+3]}
+  return fr.filter(Boolean).map(p=>{p.g.putImageData(p.im,0,0);delete p.im;delete p.g;return p})}
+function foeDefeat(B,f){
+  f.dead=true;f.dying=true;const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic);
+  const end=()=>{f.gone=true;f.dying=false};
+  if(set&&set.defeat&&okIm(set.defeat[0])){f.defK=0;B.tween(f,'defK',set.defeat.length-.01,set.defeat.length*24,'lin',()=>B.tween(f,'alpha',0,40,'io',end));return}
+  const style=d.defeat||(B.opts.boss?'shatter':'leave');
+  if(style==='shatter'){const cv2=foeImage(f),left=f.x-cv2.width/2,top=f.y-sz+2;sfx('shatter');B.quake=16;
+    f.frags={t:0,cv:cv2,left,top,gy:f.y+2,list:fracture(cv2,Math.max(8,Math.min(26,Math.round(sz*cv2.width/160)))).map(p=>({p,x:left+p.cx,y:top+p.cy,vx:(p.cx-cv2.width/2)*.07+(Math.random()-.5)*1.6,vy:-1.2-Math.random()*2.6-(sz-p.cy)*.02,a:0,va:(Math.random()-.5)*.3,rest:0}))};
+    f.fragEnd=end;return}
+  if(style==='fade'){B.tween(f,'oy',-14,40,'out');B.tween(f,'alpha',0,40,'io',end);return}
+  /* leave: a start, a turn, and away */
+  B.tween(f,'oy',-6,6,'out',()=>B.tween(f,'oy',0,6,'in',()=>{f.flip=true;
+    const dust=()=>{if(!f.gone&&B){B.fx.push({t:0,n:18,x:f.x+f.ox+8,y:f.y,draw(c){const k=this.t/this.n;c.fillStyle='rgba(226,214,190,'+(.5*(1-k)).toFixed(2)+')';ell(c,this.x+k*6,this.y-k*5,2+k*4,1.5+k*2.5,c.fillStyle)}});B.wait(5,dust)}};dust();
+    B.tween(f,'ox',-(f.x+sz+10),30,'in',end)}))}
+function stepFrags(f){const F=f.frags;F.t++;
+  if(F.t>10)for(const q of F.list){if(q.rest)continue;q.x+=q.vx;q.y+=q.vy;q.vy+=.24;q.a+=q.va;
+    if(q.y>F.gy){q.y=F.gy;if(Math.abs(q.vy)<1.2){q.rest=1;q.a=Math.round(q.a/1.5708)*1.5708}else{q.vy*=-.34;q.vx*=.6;q.va*=.5;if(F.t%3===0)sfx('step')}}}
+  if(F.t>130){f.frags=null;if(f.fragEnd)f.fragEnd()}}
+function drawFrags(c,f){const F=f.frags;
+  if(F.t<=10){c.drawImage(F.t%4<2?whiteCanvas(F.cv):F.cv,Math.round(F.left+(F.t%2?1:-1)),Math.round(F.top));return}   // struck: it flashes and trembles before it gives way
+  c.globalAlpha=F.t>95?Math.max(0,(130-F.t)/35):1;
+  for(const q of F.list){c.save();c.translate(Math.round(q.x),Math.round(q.y));c.rotate(q.a);c.drawImage(q.p.cv,-q.p.w/2,-q.p.h/2);c.restore()}
+  if(F.t<34){const k=(F.t-10)/24;c.fillStyle='rgba(226,214,190,'+(.4*(1-k)).toFixed(2)+')';for(let i=0;i<5;i++)ell(c,F.left+F.cv.width*(i+.5)/5,F.gy-k*10,5+k*8,3+k*4,c.fillStyle)}
+  c.globalAlpha=1}
+const WCV=new Map();
+function whiteCanvas(cv2){let w=WCV.get(cv2);if(!w){const [a,g]=mk(cv2.width,cv2.height);g.drawImage(cv2,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='#fff';g.fillRect(0,0,a.width,a.height);WCV.set(cv2,w=a)}return w}
+
+/* ============================================================
    NODNARB · rules "verbs"
    The battle system the trilogy shares: a command is a verb root plus an ending, and the ending must agree with
    how many foes it is spoken to. The language is not in the engine: the pack gives its roots (NB.addRoots) and,
    in cfg.verbs, its endings and how a root and an ending join:
      cfg.verbs={ endings:[{m:'-x',n:1,es:'a uno',en:'to one'},{m:'-y',n:2,...},{m:'-z',n:3,...}],   n:3 means "three or more"
                  form:(root,ending)=>'the spoken command' }
-   A root: {m:'root-',es,en,pow:1}  pow multiplies the damage; fx:'sleep'|'weak' with turns:N adds a state.
+   A root: {m:'root-',es,en,pow:1}  pow multiplies the damage; fx:'sleep'|'weak' with turns:N adds a state;
+   vfx:'name' plays the drawn effect art/vfx/<name>/ over each foe (default: the root's own id); color tints the
+   engine's sparks when there is no drawn effect.
    The player knows the roots in S.roots. A wrong ending for the number of foes loses the turn.
    ============================================================ */
 NB.rules('verbs',{
@@ -1336,15 +1464,16 @@ NB.rules('verbs',{
         if(ei===null)return again();
         const e=V.endings[ei],spoken=V.form(root,e);
         const speak=targets=>{
-          B.target=null;showBanner(spoken,'');sfx('cast');
+          B.target=null;
           const fits=e.n>=3?alive.length>=3:alive.length>=e.n&&targets.length===e.n;
-          if(!fits){B.float(B.hx,B.hy-34,'…','#a8c8f8');return B.wait(30,()=>say(TL('bMiss',spoken),done))}
-          B.wait(22,()=>{for(const f of targets){
-              if(root.fx==='sleep')f.st.sleep=root.turns||2;else if(root.fx==='weak')f.st.weak=root.turns||2;
-              const pw=root.pow===undefined?1:root.pow;
-              if(pw>0)B.hitFoe(f,Math.max(1,NB.stat.atk()*pw*(.85+Math.random()*.3)-(f.def.def||0))*(targets.length>1?.8:1));
-              else{f.flash=10;B.float(f.x,f.y-(f.def.size||28),root.fx==='sleep'?'z z':'↓','#a8c8f8')}}
-            NB.emit('spoken',root,e,targets);done()})};
+          if(!fits)return B.speak(spoken,[],null,()=>say(TL('bMiss',spoken),done));   // the word falls apart in the air
+          B.speak(spoken,targets,f=>{   // as the word reaches each foe
+            const sz=f.def.size||28,pw=root.pow===undefined?1:root.pow;
+            B.vfx(root.vfx||pick[1],f.x,f.y-sz/2,root.color);
+            if(root.fx==='sleep')f.st.sleep=root.turns||2;else if(root.fx==='weak')f.st.weak=root.turns||2;
+            if(pw>0)B.hitFoe(f,Math.max(1,NB.stat.atk()*pw*(.85+Math.random()*.3)-(f.def.def||0))*(targets.length>1?.8:1));
+            else{f.flash=10;sfx(root.fx==='sleep'?'sleep':'block')}
+          },()=>{NB.emit('spoken',root,e,targets);done()})};
         if(e.n===1&&alive.length>1){   // one foe among several: point at it
           const opts=alive.map((f,i)=>({m:(f.def.m||G(f.def))+' '+(i+1),v:i}));
           choose(L('',spoken,...NB.cfg.langs.map(l=>NB.strings.bWho[l])),opts,ti=>{if(ti===null){B.target=null;return again()}speak([alive[ti]])},true,false,(i)=>{B.target=alive[i]})}

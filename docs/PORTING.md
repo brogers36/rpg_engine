@@ -19,9 +19,9 @@ Counts are from each repository's `src/` at its current `main`, with lines of em
 - The sequels carry the first game's content: `scripts.js` has 1,915 code lines and `maps.js` 671 in both Kuyfi Mapu and Ñampulkafe, almost all of it Kewün Newen's.
 - Ñampulkafe's build joins 213 files in a fixed order. Many later files change earlier ones by wrapping their functions (for example `kuytouch.js` wraps `buildLayers` and `gpix`), so the order is load-bearing and nothing can be taken out alone.
 
-## What Nodnarb 0.3.0 has
+## What Nodnarb 0.4.0 has
 
-Engine: 1463 lines of JavaScript in 20 files, plus the page shell. Taken from the games with the game content removed:
+Engine: 1591 lines of JavaScript in 21 files, plus the page shell. Taken from the games with the game content removed:
 
 | Part | From | State |
 |---|---|---|
@@ -34,7 +34,12 @@ Engine: 1463 lines of JavaScript in 20 files, plus the page shell. Taken from th
 | Outline, cel shading, noise, dithered ramps | `retro.js`, `mapstate.js` | ported as is |
 | Drawn people at 2x (walk frames per direction, right mirrored) | `kuyhd.js`, `kuyowart.js` | ported; found by file name; seated poses and the re-dyed Liwen are not |
 | Drawn land objects at 2x (trees, rocks, rukas, seasonal variants) | `kuyhd.js`, `kuyland.js` | ported for trees, rocks, bushes and rukas; the city objects are not |
-| Drawn foes in battle and on the map, hero battle pose | `gemini.js`, `kuyart2x.js` | ported: idle frames, white flash when hit; no attack or defeat sequences |
+| Drawn foes in battle and on the map | `gemini.js`, `gemanim.js`, `kuyart2x.js` | ported: idle frames, white flash and recoil when hit |
+| Hero battle poses at 2x (ready, speaking, victory, hurt) | `kuyherob.js` | ported |
+| Drawn effects over foes when a root is spoken | `kuyvfx.js`, `kuycore.js` | ported |
+| Foes breaking into pieces (Voronoi fracture with falling pieces) | `defeat.js` | the fracture and the fall are ported as one general defeat; the four Santiago bosses' own scripted sequences are not |
+| Painted defeat frames for bosses | `defseq.js` | the frames play if a pack has them; the ngen waking before them is game content |
+| The word flying to the foes, foes rushing in to strike, leaving, the spin into battle, victory pose | (new) | new in the engine |
 | Painted battle backdrops | `kuybgs.js` | ported |
 | Day and night, weather, firelight, smoke | `core1.js`, `weather.js` | ported; the weather's Mapudungun names, sounds and weather foes stay in the pack (hook `weather`) |
 | Importing a game's art into a pack | (new) | `tools/import_art.py` reads GEMD, KYOW, KYLAND, KYBG, KYART2 |
@@ -57,8 +62,8 @@ New in the engine (not in the games): the pack registry, hooks in place of funct
 
 Each of these exists in one or more of the games and has to be lifted, generalized and tested before that game can run on Nodnarb:
 
-1. Parts of the drawn-art pipeline: seated people, enemies' walking frames on the map (`walkdata.js`), animals, the animation data for attacks and defeats (`animdata.js`, `gemanim.js`), cutscene bodies and busts, 2x ground, and the special ground kinds (snow, lava, city).
-2. Attack and defeat sequences in battle, boss stages, the review question that finishes a boss.
+1. Parts of the drawn-art pipeline: seated people, enemies' walking frames on the map (`walkdata.js`), animals (`animdata.js`, `kuyanimdata.js`), cutscene bodies and busts, 2x ground, and the special ground kinds (snow, lava, city).
+2. Boss stages (several forms, barriers, summons), the review question that finishes a boss, and each game's scripted boss defeats.
 3. Party battles (Kuyfi Mapu, Petu Mongeleiñ), companions on the map, summons.
 4. Cutscenes and films, the opening, end credits.
 5. Ambience sounds (waves, rain, wind).
@@ -72,7 +77,7 @@ Items 9 and most of 4 are game content and should stay in their packs; the engin
 ## Order of work
 
 1. **Now (done):** core engine, demo, tests.
-2. **Graphics layer:** done through 0.3.0 for the map and for still battle art. Left: battle animation sequences, seated people, animals, 2x ground.
+2. **Graphics layer:** done through 0.3.0 for the map and for still battle art. Battle animation came in 0.4.0. Left: seated people, animals, enemies walking on the map, 2x ground.
 3. **Battle layer:** sprites, backdrops, sequences; the trilogy's full verb rules; a party rule set.
 4. **Systems:** shops, book, breakdown, quests, warps, slots, update banner, APK and desktop wrappers.
 5. **Move Ñampulkafe onto Nodnarb**, chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.

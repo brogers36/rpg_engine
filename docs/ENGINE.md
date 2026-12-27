@@ -118,13 +118,15 @@ Pictures drawn for the game replace all of this, and the engine finds them by fi
 | `art/land/` | `tree_<style>_0.png` … `_2`, `rock_0.png`, `rock_1.png`, `bush_0.png`, `ruka_3x2.png` | trees, boulders, bushes and rukas on every map |
 | `art/land/` | `<key>@<variant>.png` | the same, on maps with `variant:'<variant>'` (a season, an era) |
 | `art/bg/` | `<name>.webp` (400×224) | `battle:{bg:'<name>'}` on a map |
+| `art/vfx/<name>/` | `fx_0.png` … | the effect over a foe when the root `<name>` is spoken (or a root with `vfx:'<name>'`) |
+| `art/foes/<id>/` | `defeat_0.png` … | played when that foe is beaten, instead of the engine's own defeat |
 
 A file name ending in `@2x` (`down_0@2x.png`) is art drawn at twice the detail. It is shown at half its size, and with `hd:2` in the game's settings every pixel of it is seen. A missing picture is never an error: the engine draws its own figure, tree or backdrop instead.
 
 `tools/import_art.py` fills these folders from the art data your games already have (`--list` shows every id it finds):
 
 ```
-python3 tools/import_art.py ../Nampulkafe/src games/mygame --people millaray,kuku --foes kolokolo --land tree_lafken,ruka_3x2 --bg k_cave
+python3 tools/import_art.py ../Nampulkafe/src games/mygame --people millaray,kuku --foes kolokolo --land tree_lafken,ruka_3x2 --bg k_cave --vfx amutu,trafo
 ```
 
 A single sheet (one row per direction, one column per step) also works:
@@ -159,7 +161,17 @@ NB.rules('weupin',{
 });
 ```
 
-`B` gives `foes`, `alive()`, `hitFoe(f,n)`, `hitHero(n)`, `healHero(n)`, `float(x,y,text,colour)`, `wait(frames,fn)`, `opts`, `turn`. A game sets its default with `cfg.rules`; a map (`rules:'name'`) or a single fight (`startBattle(party,{rules:'name'})`) can use another. This is how Petu Mongeleiñ's words of power and the trilogy's verb commands can live on one engine.
+`B` gives `foes`, `alive()`, `hitFoe(f,n)`, `hitHero(n)`, `healHero(n)`, `float(x,y,text,colour)`, `wait(frames,fn)`, `opts`, `turn`, and the animation calls:
+
+```js
+B.speak('amutunge', [foe], f => B.hitFoe(f,5), done);   // the word flies from the hero to each foe; with [] it falls apart in the air
+B.strike(foe, 3, done);                                 // the foe draws back, rushes in, lands 3 damage, returns
+B.vfx('amutu', x, y);                                   // a drawn effect from art/vfx/amutu/, or sparks if there is none
+B.tween(foe,'ox',-40,12,'out',then);                    // move any value over 12 frames (ease: io, in, out, lin)
+B.settle(10, then);                                     // wait until nothing is moving, then 10 frames more
+```
+
+With four drawn battle frames, the hero's are the poses ready, speaking, victory and hurt (the order of the games' sheets). A foe goes down by its `defeat`: `'leave'` (it turns and runs off; the default), `'fade'`, or `'shatter'` (it breaks into pieces that fall and settle; the default for a boss), or by its own `defeat_<n>` frames. Drawn foes are taken to face left on their sheets and are mirrored to face the hero; say `faces:'right'` for one drawn the other way. A game sets its default with `cfg.rules`; a map (`rules:'name'`) or a single fight (`startBattle(party,{rules:'name'})`) can use another. This is how Petu Mongeleiñ's words of power and the trilogy's verb commands can live on one engine.
 
 ## 7. State, flags, hooks
 
