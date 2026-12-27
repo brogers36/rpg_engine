@@ -19,9 +19,9 @@ Counts are from each repository's `src/` at its current `main`, with lines of em
 - The sequels carry the first game's content: `scripts.js` has 1,915 code lines and `maps.js` 671 in both Kuyfi Mapu and Ñampulkafe, almost all of it Kewün Newen's.
 - Ñampulkafe's build joins 213 files in a fixed order. Many later files change earlier ones by wrapping their functions (for example `kuytouch.js` wraps `buildLayers` and `gpix`), so the order is load-bearing and nothing can be taken out alone.
 
-## What Nodnarb 0.4.0 has
+## What Nodnarb 0.5.0 has
 
-Engine: 1591 lines of JavaScript in 21 files, plus the page shell. Taken from the games with the game content removed:
+Engine: 1720 lines of JavaScript in 22 files, plus the page shell. Taken from the games with the game content removed:
 
 | Part | From | State |
 |---|---|---|
@@ -53,6 +53,12 @@ Engine: 1591 lines of JavaScript in 21 files, plus the page shell. Taken from th
 | Battle stage, turn loop, rewards, levels, defeat | `battle.js` | rewritten as stage plus rule sets |
 | Root + ending commands with number agreement | `battle.js` | ported as rule set "verbs" (basic) |
 | Pause menu, settings | `pause.js` | basic |
+| Shop with quantities, gear that changes the hero's numbers | `scripts.js` (`shop`), `state.js` (`GEAR`) | ported; the shop's words come from the pack |
+| The book (chillka) with pages gated by flags | `pause.js` (`BOOK`) | ported |
+| Word breakdown (÷), unchecked entries only in the master copy | `ui.js`, `desglose.js` | ported, same data format |
+| Tasks (küdaw) with a pill and a guide to the place | `kuyquest.js` | ported as data (from/done flags) instead of a hand-written function |
+| Warp points | `scripts.js` (`WARPS`) | ported |
+| Three save slots | `core1.js`, `boot.js` | ported |
 | Master copy | `master.js` | ported |
 | Art in content-named files, offline service worker | `build.py`, `www/sw.js` | ported; updates apply on next launch |
 
@@ -67,8 +73,8 @@ Each of these exists in one or more of the games and has to be lifted, generaliz
 3. Party battles (Kuyfi Mapu, Petu Mongeleiñ), companions on the map, summons.
 4. Cutscenes and films, the opening, end credits.
 5. Ambience sounds (waves, rain, wind).
-6. Shops, the grammar book, word breakdown (÷), atlas, quest log, warp points, arena.
-7. The update banner inside a running game, three save slots on the title screen, online sync.
+6. The atlas, the arena, the nemülwe and trawün rukas, special gear effects (the trutruka's stun, the lafkenkura's recovery).
+7. The update banner inside a running game, online sync.
 8. Android APK and desktop (Steam) wrappers, GoatCounter, the website and manual tooling, the review-spreadsheet tools.
 9. Minigames and special scenes (palin, the tower climb, the time stream, the metro).
 
@@ -79,7 +85,7 @@ Items 9 and most of 4 are game content and should stay in their packs; the engin
 1. **Now (done):** core engine, demo, tests.
 2. **Graphics layer:** done through 0.3.0 for the map and for still battle art. Battle animation came in 0.4.0. Left: seated people, animals, enemies walking on the map, 2x ground.
 3. **Battle layer:** sprites, backdrops, sequences; the trilogy's full verb rules; a party rule set.
-4. **Systems:** shops, book, breakdown, quests, warps, slots, update banner, APK and desktop wrappers.
+4. **Systems:** shops, gear, book, breakdown, tasks, warps and slots are in (0.5.0). Left: update banner, APK and desktop wrappers.
 5. **Move Ñampulkafe onto Nodnarb**, chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.
 6. **Kuyfi Mapu**, which shares 95% of its code with Ñampulkafe.
 7. **Kewün Newen** only after its release, since it is in beta testing and a port risks regressions that testers would hit.

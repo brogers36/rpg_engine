@@ -10,19 +10,24 @@ function titleSetup(){
   $('tName').textContent=c.title;$('tSub').textContent=G(c.subtitle);$('tNote').textContent=G(c.note);
   $('tVer').textContent='Nodnarb '+NB.version+' · '+(window.NB_BUILD||'dev');
   $('bNew').textContent=TX('tNew');$('bCont').textContent=TX('tCont');$('bLang').textContent=TX('tLang');$('bMus').textContent=TX(AU.muted?'tMusOff':'tMusOn');
-  $('bCont').style.display=loadSave(SLOT)?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
+  $('bCont').style.display=anySave()?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
   const hr=$('tHeroes');hr.innerHTML='';const ids=Object.keys(c.heroes);
   if(ids.length>1)for(const id of ids){const b=document.createElement('button');b.className='opt hero'+(id===HERO?' sel':'');
     const cvs=document.createElement('canvas');cvs.width=40;cvs.height=68;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
     const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,pic:c.heroes[id].pic,dir:'down',moving:id===HERO};g.setTransform(2,0,0,2,0,0);b._draw=()=>{g.clearRect(0,0,20,34);drawActor(g,he,2,17)};b._draw();
     const s=document.createElement('span');s.className='om';s.textContent=c.heroes[id].name;b.appendChild(cvs);b.appendChild(s);
     b.onclick=()=>{HERO=id;sfx('move');titleSetup()};hr.appendChild(b)}}
-function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
-function startGame(s){S=s;LANG=S.gloss||LANG;$('title').style.display='none';loadMap(S.map,S.x,S.y,S.dir);NB.emit(S.time?'continue':'newGame');persist()}
-$('bNew').onclick=()=>{auInit();const go=()=>startGame(newState(HERO));
-  if(!loadSave(SLOT))return go();
-  $('title').style.display='none';choose(TL('tOver'),[{m:TX('no'),v:0},{m:TX('yes'),v:1}],v=>{if(v)go();else toTitle()},false,true)};
-$('bCont').onclick=()=>{auInit();const s=loadSave(SLOT);if(s)startGame(s)};
+function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';banner.style.display='none';$('title').classList.remove('pick');$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
+function startGame(s){S=s;LANG=S.gloss||LANG;$('title').classList.remove('pick');$('title').style.display='none';loadMap(S.map,S.x,S.y,S.dir);NB.emit(S.time?'continue':'newGame');persist()}
+const anySave=()=>{for(let i=1;i<=(NB.cfg.slots||1);i++)if(loadSave(i))return true;return false};
+$('bNew').onclick=()=>{auInit();const go=()=>startGame(newState(HERO)),n=NB.cfg.slots||1;
+  const over=()=>choose(TL(n>1?'slotOver':'tOver'),[{m:TX('no'),v:0},{m:TX('yes'),v:1}],v=>{if(v)go();else toTitle()},false,true);
+  $('title').classList.add('pick');
+  if(n<=1){SLOT=1;return loadSave(1)?over():go()}
+  slotMenu('new',sl=>{if(!sl)return toTitle();SLOT=sl;if(loadSave(sl))over();else go()})};
+$('bCont').onclick=()=>{auInit();const n=NB.cfg.slots||1,have=[];for(let i=1;i<=n;i++)if(loadSave(i))have.push(i);
+  if(have.length===1){SLOT=have[0];return startGame(loadSave(SLOT))}
+  $('title').classList.add('pick');slotMenu('load',sl=>{if(!sl)return toTitle();SLOT=sl;startGame(loadSave(sl))})};
 $('bLang').onclick=()=>{const ls=NB.cfg.langs;LANG=ls[(ls.indexOf(LANG)+1)%ls.length];titleSetup()};
 $('bMus').onclick=()=>{toggleMute();titleSetup()};
 $('title').addEventListener('pointerdown',()=>{auInit();if(!AU.name&&NB.cfg.titleSong)playSong(NB.cfg.titleSong)});

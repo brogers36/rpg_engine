@@ -4,7 +4,7 @@
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.4.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.5.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -59,11 +59,12 @@ function G(o){if(!o)return'';if(typeof o==='string')return o;const l=S&&S.gloss|
 /* engine texts (menus, system messages): packs may replace or translate any of them with NB.text({...}) */
 NB.text=o=>{for(const k in o)NB.strings[k]=Object.assign(NB.strings[k]||{},o[k])};
 const TX=(k,...a)=>{let s=G(NB.strings[k])||k;a.forEach((v,i)=>{s=s.replace('{'+i+'}',v)});return s};
+/* a pack may give an engine text in the game's own language too: {m:'...',es:'...',en:'...'} */
 const TL=(k,...a)=>{const o={who:'',m:''},e=NB.strings[k]||{};for(const l in e){let s=e[l];a.forEach((v,i)=>{s=s.replace('{'+i+'}',v)});o[l]=s}return o};
 
 /* ---------- registry: what a game pack gives the engine ---------- */
 NB.game=cfg=>{NB.cfg=Object.assign({id:'game',title:'Game',langs:['es','en'],slots:3,currency:{m:'',es:'monedas',en:'coins'},hpPerHeart:4,
-  heroes:{hero:{name:'Hero',look:{}}},start:{map:null,x:1,y:1},rules:'verbs'},cfg);LANG=NB.cfg.langs[0]};
+  heroes:{hero:{name:'Hero',look:{}}},start:{map:null,x:1,y:1},rules:'verbs',slots:3},cfg);LANG=NB.cfg.langs[0]};
 NB.addMaps=o=>Object.assign(NB.maps,o);
 NB.addRoots=o=>Object.assign(NB.roots,o);
 NB.addFoes=o=>Object.assign(NB.foes,o);

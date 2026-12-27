@@ -29,9 +29,57 @@ NB.addRoots({
   'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',pow:.5,fx:'weak',turns:3}
 });
 NB.addItems({
-  maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8},
-  kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16}
+  maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8,p:5},
+  kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16,p:10}
 });
+/* things worn: sold in the shop, they add to the hero's numbers (names and prices as in Kewün Newen) */
+NB.addGear({
+  makun:{m:'makuñ',es:'poncho: defensa +2',en:'poncho: defense +2',p:30,def:2},
+  futrawino:{m:'fütra wiño',es:'wiño grande: fuerza +3',en:'big palin stick: strength +3',p:50,atk:3}
+});
+/* the engine's shop, warp and book texts, said in the game's language (all of them lines from Kewün Newen) */
+NB.text({
+  shopHello:{m:'Mari mari! Chem ngillayaimi?',es:'¡Hola! ¿Qué vas a comprar?',en:'Hello! What will you buy?'},
+  shopBye:{m:'Pewkayal!',es:'¡Hasta luego!',en:'See you later!'},
+  shopLeave:{m:'Pewkayal',es:'Hasta luego (salir)',en:'See you later (leave)'},
+  shopThanks:{m:'Chaltu may!',es:'¡Gracias!',en:'Thank you!'},
+  shopYes:{m:'Ngillayafiñ',es:'Lo voy a comprar',en:'I will buy it'},
+  shopNo:{m:'Ngillalayafiñ',es:'No lo voy a comprar (volver)',en:'I will not buy it (back)'},
+  warpAsk:{m:'Chew amuaimi?',es:'¿A dónde vas?',en:'Where will you go?'},
+  warpStay:{m:'Mülekayan faw',es:'Quedarme aquí',en:'Stay here'},
+  pBook:{m:'Chillka',es:'Tu libro de palabras',en:'Your book of words'},
+  bookHead:{m:'Chillka',es:'Tu libro de palabras. ¿Qué quieres consultar?',en:'Your book of words. What do you want to look up?'}
+});
+/* the book: two pages copied from Kewün Newen's chillka; the second opens once the kuku has explained the endings */
+NB.addBook({
+  pers:{m:'Iñche, eymi, fey...',es:'Personas (sin otra marca)',en:'Persons (no other mark)',lines:[
+    N('Ejemplo con pe- ("ver"), que termina en vocal:','Example with pe- ("see"), which ends in a vowel:'),
+    L('','iñche pen · eymi peimi · fey pey','yo vi · tú viste · él/ella vio','I saw · you saw · he/she saw'),
+    L('','iñchiw peyu · eymu peimu · feyengu peingu','nosotros dos vimos · ustedes dos vieron · ellos dos vieron','we two saw · you two saw · they two saw'),
+    L('','iñchiñ peiñ · eymün peimün · feyengün peingün','nosotros vimos · ustedes vieron · ellos vieron','we saw · you all saw · they saw')]},
+  imp:{m:'-nge, -mu, -mün',es:'Órdenes: a uno, a dos, a tres o más',en:'Commands: to one, to two, to three or more',req:'kuku_taught',lines:[
+    L('','Kiñe: amutunge.','A uno solo: amutu-nge.','To just one: amutu-nge.'),
+    L('','Epu: amutumu.','A los dos juntos: amutu-mu.','To both together: amutu-mu.')]}
+});
+/* word breakdown (÷): entries copied as they are from the games' desglose.js. None of them has been checked yet
+   (ok:0), so players do not see them; the master copy shows them with a warning, as in the games. */
+NB.addBreakdown({
+  'amutunge':{p:['amu','tu','nge'],r:['irse','irse'],m:[['regreso / direccional','return/directional'],['sujeto (persona, cuando sigue un marcador de número)','imperative, 2nd person singular']],ok:0},
+  'amutumu':{p:['amu','tu','mu'],r:['irse','irse'],m:[['regreso / direccional','return/directional'],['sujeto (persona, cuando sigue un marcador de número)','imperative, 2nd person dual']],ok:0},
+  'ngillayaimi':{p:['ngilla','ya','i','mi'],r:['comprar','comprar'],m:[['no realizado','non.realized'],['sujeto (persona, cuando sigue un marcador de número)','subject (person)'],['número / terminación final de sujeto','number / final subject ending']],ok:0},
+  'küpan':{p:['küpa','n'],r:['venir','venir'],m:[['número / terminación final de sujeto','final subject ending']],ok:0},
+  'müley':{p:['müle','y'],r:['estar','estar'],m:[['número / terminación final de sujeto','final subject ending']],ok:0}
+});
+/* tasks: open from their 'from' flag until their 'done' flag; 'at' is where the guide points */
+NB.addQuests([
+  {id:'kuku',t:'Kuku',es:'Tu kuku te espera en la ruka de la izquierda.',en:'Your kuku is waiting in the ruka on the left.',done:'kuku_taught',at:['lof',4,4]},
+  {id:'lolo',t:'Lolo',es:'Al este, al final del camino, hay una cueva. Abre su reja.',en:'To the east, at the end of the road, there is a cave. Open its gate.',from:'kuku_taught',done:'gate:lolo',at:['rupu',27,5]},
+  {id:'boss',t:'Fütra kura wekufü',es:'Algo grande espera detrás de la puerta con cerradura.',en:'Something big waits behind the locked door.',from:'gate:lolo',done:'foe:lolo:boss',at:['lolo',10,8]}
+]);
+NB.addWarps([
+  {m:'Lof',es:'La comunidad',en:'The community',to:['lof',21,8]},
+  {m:'Lolo',es:'La entrada de la cueva',en:'The cave entrance',to:['rupu',25,7],req:'lolo_seen'}
+]);
 /* pic: the drawn battle frames in art/foes/<pic>/ ; size: how tall the foe stands in battle, in game pixels */
 NB.addFoes({
   kolokolo:{m:'kolokolo',pic:'kolokolo',hp:12,atk:3,def:0,xp:6,gold:3,color:'#b8742a',size:42},

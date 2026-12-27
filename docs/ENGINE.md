@@ -56,7 +56,7 @@ One character per tile. The default letters (`engine/tiles.js`):
 | `W` indoor wall | `R` ruka | `D` its door | `S` stairs |
 | `F` fire (rest and save) | `C` chest | `I` sign | `B` block |
 | `O` plate | `G` gate | `L` locked door | `k` key |
-| `o` boulder | `"` bush | | |
+| `o` boulder | `"` bush | `w` warp point | |
 
 The ground is not drawn tile by tile. `engine/ground.js` computes every pixel from the kind of ground under it and around it, as the games do: grass in dithered ramps, paths and sand that meet the grass along a ragged line, water with a rim, foam, depth and moving glints, cliffs lit from above. A block of `R` tiles with a `D` in the middle of its bottom row becomes one thatched ruka. Trees, chests, blocks and the like stand in depth order with the people, and the player stays faintly visible behind a tree crown.
 
@@ -173,7 +173,33 @@ B.settle(10, then);                                     // wait until nothing is
 
 With four drawn battle frames, the hero's are the poses ready, speaking, victory and hurt (the order of the games' sheets). A foe goes down by its `defeat`: `'leave'` (it turns and runs off; the default), `'fade'`, or `'shatter'` (it breaks into pieces that fall and settle; the default for a boss), or by its own `defeat_<n>` frames. Drawn foes are taken to face left on their sheets and are mirrored to face the hero; say `faces:'right'` for one drawn the other way. A game sets its default with `cfg.rules`; a map (`rules:'name'`) or a single fight (`startBattle(party,{rules:'name'})`) can use another. This is how Petu Mongeleiñ's words of power and the trilogy's verb commands can live on one engine.
 
-## 7. State, flags, hooks
+## 7. Shops, the book, breakdown, tasks, warps, slots
+
+```js
+// things worn: they add to the hero's numbers (atk, def, hp); many:1 lets one be bought again
+NB.addGear({ makun:{m:'makuñ',es:'poncho: defensa +2',en:'poncho: defense +2',p:30,def:2} });
+// items are sold at their price p:  maki:{m:'maki',...,heal:8,p:5}
+openShop({who:'Ngillakafe', items:['maki','kofke'], gear:['makun'], then(){...}});      // from an NPC's talk()
+
+// the book: pages open when their flag is set; it appears in the pause menu
+NB.addBook({ imp:{m:'-nge, -mu, -mün',es:'Órdenes',en:'Commands',req:'kuku_taught',lines:[L(...),N(...)]} });
+
+// word breakdown (÷ on the dialogue box), in the format of the games' desglose.js
+NB.addBreakdown({ amutunge:{p:['amu','tu','nge'],r:['irse','go away'],m:[['direccional','directional'],['imperativo 2sg','imperative 2sg']],ok:1} });
+
+// tasks: open from 'from' (a flag or a function; from the start if absent) until 'done'; 'at' is where the guide points
+NB.addQuests([ {id:'lolo',t:'Lolo',es:'Abre la reja de la cueva.',en:'Open the cave gate.',from:'kuku_taught',done:'gate:lolo',at:['rupu',27,5]} ]);
+
+// warp points: the tile 'w' on a map opens this list (or call warpMenu())
+NB.addWarps([ {m:'Lolo',es:'La entrada de la cueva',en:'The cave entrance',to:['rupu',25,7],req:'lolo_seen'} ]);
+```
+
+- **Breakdown and review.** An entry is shown to players only when it is marked `ok:1`, meaning a person has checked it. Unchecked entries appear in the master copy only, with a warning. This is the games' own rule: nothing the parser guessed reaches a learner unreviewed.
+- **Tasks.** The first open task is shown small at the top of the map, with a marker over its place (or at the screen's edge toward it); all of them are in the pause menu.
+- **Save slots.** `slots:3` in the game's settings (the default) lets the player keep three games; `slots:1` keeps the single save.
+- **The game's own words.** The shop, warp and book texts are engine texts, so a pack can say them in the game's language: `NB.text({shopYes:{m:'Ngillayafiñ',es:'Lo voy a comprar',en:'I will buy it'}})`. A pack can also count in its language with `numWord:n=>...` in the game's settings.
+
+## 8. State, flags, hooks
 
 `S` is the saved game (plain JSON): `hp, lvl, xp, gold, keys, items, roots, flags, gloss, map, x, y, save`. Use `flag('k')`, `setFlag('k')`, `giveItem('id',n)`, `persist()`. Replace stat rules with `NB.stat.maxHP=()=>...` (also `atk`, `def`, `xpNeed`, `levelUp`).
 
@@ -184,7 +210,7 @@ NB.on('mapLoaded', id => {...});   NB.on('battleWon', opts => {...});   NB.on('s
 NB.on('defeat', () => {...; return true});     // return true to replace the engine's own behaviour
 ```
 
-Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, weather, battleStart, battleDraw, spoken, battleWon, defeat`.
+Events: `ready, newGame, continue, mapLoaded, mapUpdate, mapDraw, step, speed, rest, gateOpen, line, weather, bought, battleStart, battleDraw, spoken, battleWon, defeat`.
 
 Outdoor maps pass through day, dusk, night and dawn over twelve minutes of play (`day:false` in the game's settings turns it off). Fires, and the doorways of rukas you can enter, glow in the dark. When the weather changes the engine calls `NB.on('weather',(kind,mapId)=>{...})`, so the pack can name it in its own language; `NB.setWeather('rain')` sets it for a story moment.
 

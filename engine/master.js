@@ -19,5 +19,5 @@
   btn('words',()=>{need();S.roots=Object.keys(NB.roots)});
   btn('lvl+',()=>{need();NB.stat.levelUp()});
   btn('flags',()=>{need();const t=prompt('flags (JSON)',JSON.stringify(S.flags));if(t){try{S.flags=JSON.parse(t);loadMap(CUR,P.x,P.y)}catch(e){alert(e)}}});
-  btn('wipe',()=>{if(confirm('Delete the master save?')){localStorage.removeItem(slotKey(SLOT));location.reload()}});
+  btn('wipe',()=>{if(confirm('Delete the master saves?')){for(let i=1;i<=(NB.cfg.slots||1);i++)localStorage.removeItem(slotKey(i));location.reload()}});
 })();

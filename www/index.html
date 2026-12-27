@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='6a213b7-202612262201';</script>
+<script>window.NB_BUILD='f163bc7-202612271047';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -53,6 +53,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
 #banner b{display:block;font-size:1.3em;color:#ffe9b0;text-shadow:0 2px 0 #000,0 0 .5em #e2c27a66}
 #banner span{color:#d4f0e2;font-style:italic;font-size:1.1em}
 #title{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#2a2468,#0d0b10 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center;padding:1em;z-index:30;overflow:auto}
+#title.pick{z-index:15;justify-content:flex-start;padding-top:12%}#title.pick .row,#title.pick .small{display:none}
 #title h1{margin:0;font-size:2.2em;color:#ffe9b0;text-shadow:0 3px 0 #000,0 0 .6em #e2c27a88;letter-spacing:.06em}
 #title .sub{color:#d4f0e2;font-style:italic;margin-bottom:.3em}
 #title .row{display:flex;gap:.5em;flex-wrap:wrap;justify-content:center}
@@ -60,6 +61,15 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
 #title .hero{min-width:5.5em;padding:.3em .5em}
 #title .hero canvas{image-rendering:pixelated;width:3.4em;height:6em}
 #title .small{font-size:.8em;opacity:.75;margin-top:.4em;max-width:40em}
+.ds{position:absolute;right:calc(10px + 1.9em);top:4px;z-index:4;width:1.9em;height:1.9em;border-radius:50%;border:2px solid #a0e0b8;background:#1a2a3a;color:#c8f0d8;font:bold 1em ui-monospace,monospace;cursor:pointer;padding:0}
+#dlg.hasds .m{padding-right:2.4em}#dlg.hasds.hasrv .m{padding-right:4.6em}
+#desgp{display:none;bottom:31%;z-index:21;max-height:56%;overflow-y:auto;cursor:pointer;padding:.9em 1em .7em}
+#desgp .dw{margin:.15em 0 .7em}#desgp .dw b{color:#ffe48a;font-size:1.1em}
+#desgp .dilg{display:flex;flex-wrap:wrap;gap:.2em .1em;margin-top:.25em}
+#desgp .dilg span{display:flex;flex-direction:column;align-items:flex-start;padding-right:.8em}
+#desgp em{font-style:normal;font-weight:bold;color:#fff}
+#desgp i{color:#cfd8ff;font-size:.78em;max-width:9em;line-height:1.2}
+#desgp .dwarn,#desgp .dnote{color:#ffb060}#desgp .dnote{font-size:.8em}
 #mbtn{position:absolute;right:.5em;top:.5em;z-index:12;width:2.2em;height:2.2em;border-radius:50%;border:2px solid #e2c27a;background:#1a1648c8;color:#ffe48a;font:bold 1em ui-monospace,monospace;cursor:pointer;display:none;padding:0}
 #master{position:fixed;left:6px;top:6px;z-index:90;font:12px ui-monospace,monospace}
 #master button,#master select{font:inherit;background:#3a2a50;color:#ffe8a0;border:1px solid #e2c27a;border-radius:3px;padding:3px 6px;margin:0 2px 2px 0}
@@ -72,6 +82,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
     <button id="mbtn" aria-label="menu">≡</button>
     <div id="banner"><b></b><span></span></div>
     <div id="dlg" class="box"><div class="who"></div><canvas class="por hid"></canvas><div class="m"></div><div class="g"></div><div class="more">▼</div></div>
+    <div id="desgp" class="box"></div>
     <div id="menu" class="box"><div class="p"></div><div class="list"></div></div>
     <div id="title"><h1 id="tName"></h1><div class="sub" id="tSub"></div>
       <div class="row" id="tHeroes"></div>
@@ -82,7 +93,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
   </div>
 </div></div>
 <script>const ART={};function __art(o){Object.assign(ART,o)}</script>
-<script src="a/0df8c1d6faba.js"></script>
+<script src="a/1bd180e4dc12.js"></script>
 
 <script>
 /* ============================================================
@@ -91,7 +102,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.4.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.5.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -146,11 +157,12 @@ function G(o){if(!o)return'';if(typeof o==='string')return o;const l=S&&S.gloss|
 /* engine texts (menus, system messages): packs may replace or translate any of them with NB.text({...}) */
 NB.text=o=>{for(const k in o)NB.strings[k]=Object.assign(NB.strings[k]||{},o[k])};
 const TX=(k,...a)=>{let s=G(NB.strings[k])||k;a.forEach((v,i)=>{s=s.replace('{'+i+'}',v)});return s};
+/* a pack may give an engine text in the game's own language too: {m:'...',es:'...',en:'...'} */
 const TL=(k,...a)=>{const o={who:'',m:''},e=NB.strings[k]||{};for(const l in e){let s=e[l];a.forEach((v,i)=>{s=s.replace('{'+i+'}',v)});o[l]=s}return o};
 
 /* ---------- registry: what a game pack gives the engine ---------- */
 NB.game=cfg=>{NB.cfg=Object.assign({id:'game',title:'Game',langs:['es','en'],slots:3,currency:{m:'',es:'monedas',en:'coins'},hpPerHeart:4,
-  heroes:{hero:{name:'Hero',look:{}}},start:{map:null,x:1,y:1},rules:'verbs'},cfg);LANG=NB.cfg.langs[0]};
+  heroes:{hero:{name:'Hero',look:{}}},start:{map:null,x:1,y:1},rules:'verbs',slots:3},cfg);LANG=NB.cfg.langs[0]};
 NB.addMaps=o=>Object.assign(NB.maps,o);
 NB.addRoots=o=>Object.assign(NB.roots,o);
 NB.addFoes=o=>Object.assign(NB.foes,o);
@@ -1494,7 +1506,10 @@ function useItem(k){const it=NB.items[k];S.items[k]--;
 NB.pauseExtra=[];NB.pauseEntry=o=>NB.pauseExtra.push(o);
 function openPause(){
   if(mode!=='map'||active)return;persist();sfx('move');
-  const o=[{m:TX('pItems'),v:'items'},{m:TX('pWords'),v:'words',dis:!S.roots.length},{m:TX('pStatus'),v:'status'},{m:TX('pSettings'),v:'set'}];
+  const o=[{m:TX('pItems'),v:'items'},{m:TX('pWords'),v:'words',dis:!S.roots.length}];
+  if(NB.quests.length)o.push({m:TX('pQuests'),v:'quests'});
+  if(bookKeys().length){const b=TL('pBook');o.push({m:b.m||G(b),g:b.m?G(b):'',v:'book'})}
+  o.push({m:TX('pStatus'),v:'status'},{m:TX('pSettings'),v:'set'});
   NB.pauseExtra.forEach((e,i)=>o.push({m:e.label(),v:'x'+i}));
   o.push({m:TX('pTitle'),v:'title'});
   choose(L('',S.name,...NB.cfg.langs.map(l=>(NB.strings.pHead[l]||'').replace('{0}',S.lvl))),o,v=>{
@@ -1503,7 +1518,10 @@ function openPause(){
       if(!ks.length)return say(TL('pNoItems'),openPause);
       return choose(TL('pItems'),ks.map(k=>({m:(NB.items[k]&&NB.items[k].m||k)+' ×'+S.items[k],g:G(NB.items[k]),v:k,dis:!(NB.items[k]&&(NB.items[k].heal||NB.items[k].use))})),k=>{if(k!==null)useItem(k);openPause()},true,true)}
     if(v==='words')return choose(TL('pWords'),S.roots.map(id=>({m:NB.roots[id].m,g:G(NB.roots[id]),v:id})),()=>openPause(),true,false);
-    if(v==='status')return say([TL('pStat',S.lvl,S.hp,NB.stat.maxHP(),NB.stat.atk(),NB.stat.def(),S.xp,NB.stat.xpNeed())],openPause);
+    if(v==='status'){const g=Object.keys(S.gear).filter(k=>S.gear[k]&&NB.gear[k]).map(k=>(NB.gear[k].m||k)+(S.gear[k]>1?' ×'+S.gear[k]:'')).join(', ');
+      return say([TL('pStat',S.lvl,S.hp,NB.stat.maxHP(),NB.stat.atk(),NB.stat.def(),S.xp,NB.stat.xpNeed())].concat(g?[N(...NB.cfg.langs.map(()=>g))]:[]),openPause)}
+    if(v==='quests')return openQuests(openPause);
+    if(v==='book')return openBook(openPause);
     if(v==='set')return pauseSettings();
     if(v==='title'){persist();return toTitle()}
     if(v[0]==='x')return NB.pauseExtra[+v.slice(1)].run()},true,false)}
@@ -1550,8 +1568,126 @@ NB.text({
  pSettings:{es:'Ajustes',en:'Settings',pt:'Ajustes'},pTitle:{es:'Volver al título',en:'Back to title',pt:'Voltar ao título'},pNoItems:{es:'No llevas nada.',en:'You carry nothing.',pt:'Você não leva nada.'},
  pStat:{es:'Nivel {0} · Vida {1}/{2} · Fuerza {3} · Defensa {4} · Experiencia {5}/{6}',en:'Level {0} · Health {1}/{2} · Strength {3} · Defense {4} · Experience {5}/{6}',pt:'Nível {0} · Vida {1}/{2} · Força {3} · Defesa {4} · Experiência {5}/{6}'},
  sLang:{es:'Idioma de ayuda',en:'Help language',pt:'Idioma de ajuda'},sGlossOn:{es:'Traducciones: sí',en:'Translations: on',pt:'Traduções: sim'},sGlossOff:{es:'Traducciones: no («?» las muestra)',en:'Translations: off ("?" shows them)',pt:'Traduções: não («?» mostra)'},
+ pBook:{es:'Libro',en:'Book',pt:'Livro'},pQuests:{es:'Tareas',en:'Tasks',pt:'Tarefas'},close:{es:'Cerrar',en:'Close',pt:'Fechar'},back:{es:'Volver',en:'Back',pt:'Voltar'},
+ bookHead:{es:'Tu libro. ¿Qué quieres consultar?',en:'Your book. What do you want to look up?',pt:'Seu livro. O que você quer consultar?'},
+ desgUnchecked:{es:'sin revisar todavía',en:'not yet reviewed',pt:'ainda não revisado'},
+ questDone:{es:'(hecho)',en:'(done)',pt:'(feito)'},questNone:{es:'No hay tareas por ahora.',en:'No tasks for now.',pt:'Não há tarefas por enquanto.'},
+ shopHello:{es:'¡Hola! ¿Qué vas a comprar?',en:'Hello! What will you buy?',pt:'Olá! O que você vai comprar?'},
+ shopHave:{es:'Tienes {0} {1}.',en:'You have {0} {1}.',pt:'Você tem {0} {1}.'},
+ shopLeave:{es:'Hasta luego (salir)',en:'See you later (leave)',pt:'Até logo (sair)'},shopBye:{es:'¡Hasta luego!',en:'See you later!',pt:'Até logo!'},
+ shopPoor:{es:'No te alcanza. Te faltan {0} {1}.',en:'You do not have enough. You need {0} more {1}.',pt:'Não é suficiente. Faltam {0} {1}.'},
+ shopHowMany:{es:'¿Cuántos compras? (tienes {0})',en:'How many will you buy? (you have {0})',pt:'Quantos você compra? (você tem {0})'},
+ shopAsk:{es:'¿Lo compras?',en:'Buy it?',pt:'Você compra?'},shopYes:{es:'Lo voy a comprar',en:'I will buy it',pt:'Vou comprar'},shopNo:{es:'No lo voy a comprar (volver)',en:'I will not buy it (back)',pt:'Não vou comprar (voltar)'},
+ shopThanks:{es:'¡Gracias!',en:'Thank you!',pt:'Obrigado!'},shopOwned:{es:'(ya lo tienes)',en:'(already yours)',pt:'(você já tem)'},
+ warpAsk:{es:'¿A dónde vas?',en:'Where will you go?',pt:'Aonde você vai?'},warpStay:{es:'Quedarme aquí',en:'Stay here',pt:'Ficar aqui'},
+ slotNew:{es:'¿En qué espacio guardas esta partida?',en:'Which slot will this game use?',pt:'Em qual espaço você guarda este jogo?'},slotLoad:{es:'¿Qué partida continúas?',en:'Which game will you continue?',pt:'Qual jogo você continua?'},
+ slotEmpty:{es:'(vacío)',en:'(empty)',pt:'(vazio)'},slotOver:{es:'Ese espacio ya tiene una partida. ¿Empezar de nuevo ahí?',en:'That slot already holds a game. Start over there?',pt:'Esse espaço já tem um jogo. Começar de novo ali?'},
  sMusOn:{es:'♪ Música: sí',en:'♪ Music: on',pt:'♪ Música: sim'},sMusOff:{es:'♪ Música: no',en:'♪ Music: off',pt:'♪ Música: não'}
 });
+
+/* ============================================================
+   NODNARB · game systems
+   What a full game needs around the map and the fights, each one fed by the pack:
+     shops        openShop({who:'Name', items:[ids], gear:[ids]})        (the games' src/scripts.js shop)
+     gear         NB.addGear({id:{m,es,en,p:price,atk:1,def:1,hp:4}})    things worn: they add to the hero's numbers
+     the book     NB.addBook({id:{m,es,en,req:'flag',lines:[...]}})      (the games' chillka, src/pause.js BOOK)
+     breakdown ÷  NB.addBreakdown({word:{p:[parts],r:[es,en],m:[[es,en],...],ok:1}})   (the games' src/desglose.js)
+     tasks        NB.addQuests([{id,t:'title',es,en,from:'flag',done:'flag',at:['map',x,y]}])   (the games' küdaw)
+     warps        NB.addWarps([{m,es,en,to:['map',x,y],req:'flag'}])     and the tile 'w' that opens the list
+     save slots   cfg.slots (default 3): the title screen lets the player keep several games
+   Every word the player reads comes from engine/strings.js and can be replaced by the pack, in the game's own
+   language too: NB.text({shopHello:{m:'...',es:'...',en:'...'}}).
+   ============================================================ */
+NB.gear={};NB.addGear=o=>Object.assign(NB.gear,o);
+NB.book={};NB.addBook=o=>Object.assign(NB.book,o);
+NB.desg={};NB.addBreakdown=o=>Object.assign(NB.desg,o);
+NB.quests=[];NB.addQuests=a=>NB.quests.push(...a);
+NB.warps=[];NB.addWarps=a=>NB.warps.push(...a);
+/* gear adds to the hero's numbers */
+const gearSum=k=>{let n=0;for(const id in S.gear)if(S.gear[id]&&NB.gear[id])n+=(NB.gear[id][k]||0)*S.gear[id];return n};
+NB.stat.maxHP=()=>S.baseMax+gearSum('hp');NB.stat.atk=()=>S.baseAtk+gearSum('atk');NB.stat.def=()=>S.baseDef+gearSum('def');
+const cur=()=>NB.cfg.currency.m||G(NB.cfg.currency);
+const numW=n=>NB.cfg.numWord?NB.cfg.numWord(n):String(n);   // a pack can count in its own language
+
+/* ---------- shop ---------- */
+function openShop(o){
+  const who=o.who||'',line=(k,...a)=>{const l=TL(k,...a);l.who=who;return l};
+  const list=()=>{const opts=[];
+    for(const k of o.items||[]){const it=NB.items[k];if(it)opts.push({m:(it.m||k)+'  ·  '+it.p,g:G(it),v:'i:'+k})}
+    for(const k of o.gear||[]){const it=NB.gear[k];if(!it)continue;const own=S.gear[k]&&!it.many;opts.push({m:(it.m||k)+'  ·  '+it.p,g:own?TX('shopOwned'):G(it),v:'g:'+k,dis:!!own})}
+    const bye=TL('shopLeave');opts.push({m:bye.m||G(bye),g:bye.m?G(bye):'',v:'x'});
+    choose(TL('shopHave',S.gold,cur()),opts,v=>{
+      if(v===null||v==='x')return say([line('shopBye')],o.then);
+      const [t,k]=v.split(':'),it=t==='i'?NB.items[k]:NB.gear[k];
+      if(S.gold<it.p){sfx('bad');return say([TL('shopPoor',it.p-S.gold,cur())],list)}
+      const no=TL('shopNo'),yes=TL('shopYes');
+      if(t==='i'){   // things that are used up: how many?
+        const most=Math.floor(S.gold/it.p),qs=[1,2,3,4,5,10].filter(n=>n<=most);if(most>5&&!qs.includes(most))qs.push(most);
+        const qo=qs.map(n=>({m:numW(n),g:n+' × '+(it.m||k)+' = '+(n*it.p)+' '+cur(),v:n}));qo.push({m:no.m||G(no),g:no.m?G(no):'',v:0});
+        return choose(L('',(it.m||k)+' · '+it.p+' '+cur(),...NB.cfg.langs.map(l=>(NB.strings.shopHowMany[l]||'').replace('{0}',S.items[k]||0))),qo,n=>{
+          if(!n)return list();S.gold-=it.p*n;giveItem(k,n);persist();sfx('pick');say([line('shopThanks')],list)},true,false)}
+      choose(L('',(it.m||k)+' · '+it.p+' '+cur(),...NB.cfg.langs.map(l=>NB.strings.shopAsk[l]||'')),[{m:yes.m||G(yes),g:yes.m?G(yes):'',v:1},{m:no.m||G(no),g:no.m?G(no):'',v:0}],y=>{
+        if(!y)return list();S.gold-=it.p;S.gear[k]=(S.gear[k]||0)+1;if(it.hp)S.hp+=it.hp;persist();sfx('pick');NB.emit('bought',k);say([line('shopThanks')],list)},true,false)},true,false)};
+  say([line('shopHello')],list)}
+
+/* ---------- the book ---------- */
+const bookKeys=()=>Object.keys(NB.book).filter(k=>!NB.book[k].req||flag(NB.book[k].req));
+function openBook(back){const h=TL('bookHead');
+  choose(h,bookKeys().map(k=>({m:NB.book[k].m,g:G(NB.book[k]),v:k})).concat([{m:TX('close'),v:'x'}]),k=>{
+    if(!k||k==='x')return back&&back();
+    const b=NB.book[k];say(typeof b.lines==='function'?b.lines():b.lines,()=>openBook(back))},true)}
+
+/* ---------- word breakdown (÷) ----------
+   A line in the game's language can be opened into its words' parts. Only entries marked ok:1 (checked by a
+   person) are shown to players; the rest are shown in the master copy only, with a warning, as in the games. */
+function desgWords(m){if(!m)return[];const out=[],seen=new Set();
+  for(const t of String(m).split(/\s+/)){const k=t.toLowerCase().replace(/^[^\p{L}']+|[^\p{L}']+$/gu,''),d=NB.desg[k];
+    if(!d||seen.has(k)||d.p.length<2||!(d.ok||window.NB_MASTER))continue;seen.add(k);out.push([t.replace(/[¡!¿?.,;:«»"“”()…]/g,''),d])}return out}
+function desgOpen(list){const pn=$('desgp'),li=Math.max(0,NB.cfg.langs.indexOf(S&&S.gloss||LANG)),h=[];
+  for(const [w,d] of list){const gl=[d.r[li]||d.r[0]].concat(d.m.map(x=>x[li]||x[0]));
+    h.push('<div class="dw"><b>'+esc(w)+(d.ok?'':' <span class="dwarn">⚠</span>')+'</b><div class="dilg">'+d.p.map((p,i)=>'<span><em>'+(i?'-':'')+esc(p)+'</em><i>'+esc(gl[i]||'')+'</i></span>').join('')+'</div></div>')}
+  if(list.some(x=>!x[1].ok))h.push('<div class="dnote">⚠ '+esc(TX('desgUnchecked'))+'</div>');
+  pn.innerHTML=h.join('');pn.style.display='block';sfx('move');
+  const prev=active,close=()=>{if(pn.style.display==='none')return;pn.style.display='none';active=prev};
+  active={kind:'desg',a:close,b:close};pn.onclick=e=>{e.stopPropagation();close()};
+  pn.onpointerup=e=>{e.stopPropagation();e.preventDefault();close()}}
+NB.on('line',l=>{   // the ÷ button on the dialogue box
+  let ds=dlg.querySelector('.ds');if(!ds){ds=document.createElement('button');ds.className='ds';ds.textContent='÷';dlg.appendChild(ds)}
+  const dw=desgWords(l.m);ds.style.display=dw.length?'':'none';dlg.classList.toggle('hasds',dw.length>0);
+  ds.onclick=e=>{e.stopPropagation();const pn=$('desgp');if(pn.style.display!=='none'&&active&&active.kind==='desg'){active.a();return}desgOpen(dw)}});
+
+/* ---------- tasks ----------
+   A task is open from its 'from' flag (or from the start) until its 'done' flag; both may be functions.
+   The first open task is shown small at the top of the map, and all of them in the pause menu. */
+const qOn=(q,k)=>{const v=q[k];return v===undefined?k==='from':typeof v==='function'?!!v():flag(v)};
+const questList=()=>NB.quests.filter(q=>qOn(q,'from')).map(q=>({q,done:qOn(q,'done')}));
+function openQuests(back){const ls=questList().sort((a,b)=>a.done-b.done).map(({q,done})=>L('',(done?'■ ':'▶ ')+(q.t||''),...NB.cfg.langs.map(l=>(done?(NB.strings.questDone[l]||'')+' ':'')+(q[l]||''))));
+  say(ls.length?ls:[TL('questNone')],back)}
+NB.on('mapDraw',c=>{if(!NB.quests.length||active)return;const cur2=questList().find(x=>!x.done);if(!cur2)return;
+  const t='▶ '+(cur2.q.t||G(cur2.q));c.font='bold 7px ui-monospace,Menlo,monospace';const w=Math.ceil(c.measureText(t).width)+10,x=Math.round(LW/2-w/2);
+  c.fillStyle='rgba(17,14,48,.78)';c.fillRect(x,3,w,11);c.fillStyle='#e2c27a';c.fillRect(x,3,w,1);c.fillRect(x,13,w,1);c.fillStyle='#ffe9b0';c.textBaseline='top';c.fillText(t,x+5,5);
+  /* a small arrow at the edge of the screen toward the task's place, when it is on this map */
+  const at=cur2.q.at;if(at&&at[0]===CUR){const px=at[1]*T+8-camX,py=at[2]*T+8-camY;if(px<0||py<0||px>LW||py>LH){const ax=clamp(px,10,LW-10),ay=clamp(py,22,LH-10);if(frame%40<28){c.fillStyle='#000';c.fillRect(ax-3,ay-3,7,7);c.fillStyle='#ffe48a';c.fillRect(ax-2,ay-2,5,5)}}
+    else if(frame%40<28){c.fillStyle='#ffe48a';c.fillRect(Math.round(px)-1,Math.round(py)-22-(frame%20<10?1:0),3,3);c.fillRect(Math.round(px),Math.round(py)-19-(frame%20<10?1:0),1,2)}}});
+
+/* ---------- warps ---------- */
+function warpMenu(){const opts=NB.warps.filter(w=>(!w.req||flag(w.req))&&!(w.to[0]===CUR&&Math.abs(w.to[1]-P.x)+Math.abs(w.to[2]-P.y)<3)).map(w=>({m:w.m||G(w),g:w.m?G(w):'',v:w.to}));
+  const stay=TL('warpStay');opts.push({m:stay.m||G(stay),g:stay.m?G(stay):'',v:'x'});
+  choose(TL('warpAsk'),opts,v=>{if(!v||v==='x')return;sfx('cast');loadMap(v[0],v[1],v[2])},true,true)}
+NB.tile('w',{walk:false,paint(c,px,py){ell(c,px+8,py+12,7,3.4,'rgba(120,220,255,.22)')},light:20,
+  prop(x,y,f){const t=Math.floor(f/8)%4;return obj('warp'+t,16,22,c=>{   // a ring of standing stones with a light that turns
+    for(const [a,b,h] of [[2,14,7],[6,16,8],[11,16,8],[14,14,7]]){R(c,a-1,b-h,3,h,'#8e8e98');R(c,a-1,b-h,3,1,'#c8c8d4');R(c,a+1,b-h+1,1,h-1,'#5a5a66')}
+    const q=[[4,8],[8,5],[12,8],[8,10]][t];R(c,q[0],q[1],2,2,'#c8f4ff');R(c,[8,12,8,4][t],[10,8,5,8][t],1,1,'#78dcff')},'#22222a')},pdy:-6,
+  act(){warpMenu()}});
+
+/* ---------- save slots ---------- */
+function slotInfo(n){const s=loadSave(n);if(!s)return null;const m=NB.maps[s.map],h=NB.cfg.heroes[s.hero]||{};
+  return {s,label:(h.name||s.name||'')+' · '+TX('pHead',s.lvl),where:m&&m.name?(m.name.m||G(m.name)):s.map}}
+function slotMenu(kind,cb){   // kind 'new' or 'load'; cb(slot) or cb(null)
+  const n=NB.cfg.slots||1,opts=[];
+  for(let i=1;i<=n;i++){const inf=slotInfo(i);if(kind==='load'&&!inf)continue;opts.push({m:i+' · '+(inf?inf.label:TX('slotEmpty')),g:inf?inf.where:'',v:i})}
+  opts.push({m:TX('back'),v:0});
+  choose(TL(kind==='new'?'slotNew':'slotLoad'),opts,v=>cb(v||null),true,true)}
 
 /* ============================================================
    NODNARB · main
@@ -1565,19 +1701,24 @@ function titleSetup(){
   $('tName').textContent=c.title;$('tSub').textContent=G(c.subtitle);$('tNote').textContent=G(c.note);
   $('tVer').textContent='Nodnarb '+NB.version+' · '+(window.NB_BUILD||'dev');
   $('bNew').textContent=TX('tNew');$('bCont').textContent=TX('tCont');$('bLang').textContent=TX('tLang');$('bMus').textContent=TX(AU.muted?'tMusOff':'tMusOn');
-  $('bCont').style.display=loadSave(SLOT)?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
+  $('bCont').style.display=anySave()?'':'none';$('bLang').style.display=c.langs.length>1?'':'none';
   const hr=$('tHeroes');hr.innerHTML='';const ids=Object.keys(c.heroes);
   if(ids.length>1)for(const id of ids){const b=document.createElement('button');b.className='opt hero'+(id===HERO?' sel':'');
     const cvs=document.createElement('canvas');cvs.width=40;cvs.height=68;const g=cvs.getContext('2d');g.imageSmoothingEnabled=false;
     const he={look:c.heroes[id].look,sheet:c.heroes[id].sheet,pic:c.heroes[id].pic,dir:'down',moving:id===HERO};g.setTransform(2,0,0,2,0,0);b._draw=()=>{g.clearRect(0,0,20,34);drawActor(g,he,2,17)};b._draw();
     const s=document.createElement('span');s.className='om';s.textContent=c.heroes[id].name;b.appendChild(cvs);b.appendChild(s);
     b.onclick=()=>{HERO=id;sfx('move');titleSetup()};hr.appendChild(b)}}
-function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
-function startGame(s){S=s;LANG=S.gloss||LANG;$('title').style.display='none';loadMap(S.map,S.x,S.y,S.dir);NB.emit(S.time?'continue':'newGame');persist()}
-$('bNew').onclick=()=>{auInit();const go=()=>startGame(newState(HERO));
-  if(!loadSave(SLOT))return go();
-  $('title').style.display='none';choose(TL('tOver'),[{m:TX('no'),v:0},{m:TX('yes'),v:1}],v=>{if(v)go();else toTitle()},false,true)};
-$('bCont').onclick=()=>{auInit();const s=loadSave(SLOT);if(s)startGame(s)};
+function toTitle(){mode='title';active=null;dlg.style.display='none';menu.style.display='none';$('mbtn').style.display='none';banner.style.display='none';$('title').classList.remove('pick');$('title').style.display='flex';titleSetup();if(NB.cfg.titleSong)playSong(NB.cfg.titleSong)}
+function startGame(s){S=s;LANG=S.gloss||LANG;$('title').classList.remove('pick');$('title').style.display='none';loadMap(S.map,S.x,S.y,S.dir);NB.emit(S.time?'continue':'newGame');persist()}
+const anySave=()=>{for(let i=1;i<=(NB.cfg.slots||1);i++)if(loadSave(i))return true;return false};
+$('bNew').onclick=()=>{auInit();const go=()=>startGame(newState(HERO)),n=NB.cfg.slots||1;
+  const over=()=>choose(TL(n>1?'slotOver':'tOver'),[{m:TX('no'),v:0},{m:TX('yes'),v:1}],v=>{if(v)go();else toTitle()},false,true);
+  $('title').classList.add('pick');
+  if(n<=1){SLOT=1;return loadSave(1)?over():go()}
+  slotMenu('new',sl=>{if(!sl)return toTitle();SLOT=sl;if(loadSave(sl))over();else go()})};
+$('bCont').onclick=()=>{auInit();const n=NB.cfg.slots||1,have=[];for(let i=1;i<=n;i++)if(loadSave(i))have.push(i);
+  if(have.length===1){SLOT=have[0];return startGame(loadSave(SLOT))}
+  $('title').classList.add('pick');slotMenu('load',sl=>{if(!sl)return toTitle();SLOT=sl;startGame(loadSave(sl))})};
 $('bLang').onclick=()=>{const ls=NB.cfg.langs;LANG=ls[(ls.indexOf(LANG)+1)%ls.length];titleSetup()};
 $('bMus').onclick=()=>{toggleMute();titleSetup()};
 $('title').addEventListener('pointerdown',()=>{auInit();if(!AU.name&&NB.cfg.titleSong)playSong(NB.cfg.titleSong)});
@@ -1654,9 +1795,57 @@ NB.addRoots({
   'llüka':{m:'llüka-',es:'tener miedo',en:'be afraid',pow:.5,fx:'weak',turns:3}
 });
 NB.addItems({
-  maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8},
-  kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16}
+  maki:{m:'maki',es:'maqui: +8 de vida',en:'maqui berries: +8 health',heal:8,p:5},
+  kofke:{m:'kofke',es:'pan: +16 de vida',en:'bread: +16 health',heal:16,p:10}
 });
+/* things worn: sold in the shop, they add to the hero's numbers (names and prices as in Kewün Newen) */
+NB.addGear({
+  makun:{m:'makuñ',es:'poncho: defensa +2',en:'poncho: defense +2',p:30,def:2},
+  futrawino:{m:'fütra wiño',es:'wiño grande: fuerza +3',en:'big palin stick: strength +3',p:50,atk:3}
+});
+/* the engine's shop, warp and book texts, said in the game's language (all of them lines from Kewün Newen) */
+NB.text({
+  shopHello:{m:'Mari mari! Chem ngillayaimi?',es:'¡Hola! ¿Qué vas a comprar?',en:'Hello! What will you buy?'},
+  shopBye:{m:'Pewkayal!',es:'¡Hasta luego!',en:'See you later!'},
+  shopLeave:{m:'Pewkayal',es:'Hasta luego (salir)',en:'See you later (leave)'},
+  shopThanks:{m:'Chaltu may!',es:'¡Gracias!',en:'Thank you!'},
+  shopYes:{m:'Ngillayafiñ',es:'Lo voy a comprar',en:'I will buy it'},
+  shopNo:{m:'Ngillalayafiñ',es:'No lo voy a comprar (volver)',en:'I will not buy it (back)'},
+  warpAsk:{m:'Chew amuaimi?',es:'¿A dónde vas?',en:'Where will you go?'},
+  warpStay:{m:'Mülekayan faw',es:'Quedarme aquí',en:'Stay here'},
+  pBook:{m:'Chillka',es:'Tu libro de palabras',en:'Your book of words'},
+  bookHead:{m:'Chillka',es:'Tu libro de palabras. ¿Qué quieres consultar?',en:'Your book of words. What do you want to look up?'}
+});
+/* the book: two pages copied from Kewün Newen's chillka; the second opens once the kuku has explained the endings */
+NB.addBook({
+  pers:{m:'Iñche, eymi, fey...',es:'Personas (sin otra marca)',en:'Persons (no other mark)',lines:[
+    N('Ejemplo con pe- ("ver"), que termina en vocal:','Example with pe- ("see"), which ends in a vowel:'),
+    L('','iñche pen · eymi peimi · fey pey','yo vi · tú viste · él/ella vio','I saw · you saw · he/she saw'),
+    L('','iñchiw peyu · eymu peimu · feyengu peingu','nosotros dos vimos · ustedes dos vieron · ellos dos vieron','we two saw · you two saw · they two saw'),
+    L('','iñchiñ peiñ · eymün peimün · feyengün peingün','nosotros vimos · ustedes vieron · ellos vieron','we saw · you all saw · they saw')]},
+  imp:{m:'-nge, -mu, -mün',es:'Órdenes: a uno, a dos, a tres o más',en:'Commands: to one, to two, to three or more',req:'kuku_taught',lines:[
+    L('','Kiñe: amutunge.','A uno solo: amutu-nge.','To just one: amutu-nge.'),
+    L('','Epu: amutumu.','A los dos juntos: amutu-mu.','To both together: amutu-mu.')]}
+});
+/* word breakdown (÷): entries copied as they are from the games' desglose.js. None of them has been checked yet
+   (ok:0), so players do not see them; the master copy shows them with a warning, as in the games. */
+NB.addBreakdown({
+  'amutunge':{p:['amu','tu','nge'],r:['irse','irse'],m:[['regreso / direccional','return/directional'],['sujeto (persona, cuando sigue un marcador de número)','imperative, 2nd person singular']],ok:0},
+  'amutumu':{p:['amu','tu','mu'],r:['irse','irse'],m:[['regreso / direccional','return/directional'],['sujeto (persona, cuando sigue un marcador de número)','imperative, 2nd person dual']],ok:0},
+  'ngillayaimi':{p:['ngilla','ya','i','mi'],r:['comprar','comprar'],m:[['no realizado','non.realized'],['sujeto (persona, cuando sigue un marcador de número)','subject (person)'],['número / terminación final de sujeto','number / final subject ending']],ok:0},
+  'küpan':{p:['küpa','n'],r:['venir','venir'],m:[['número / terminación final de sujeto','final subject ending']],ok:0},
+  'müley':{p:['müle','y'],r:['estar','estar'],m:[['número / terminación final de sujeto','final subject ending']],ok:0}
+});
+/* tasks: open from their 'from' flag until their 'done' flag; 'at' is where the guide points */
+NB.addQuests([
+  {id:'kuku',t:'Kuku',es:'Tu kuku te espera en la ruka de la izquierda.',en:'Your kuku is waiting in the ruka on the left.',done:'kuku_taught',at:['lof',4,4]},
+  {id:'lolo',t:'Lolo',es:'Al este, al final del camino, hay una cueva. Abre su reja.',en:'To the east, at the end of the road, there is a cave. Open its gate.',from:'kuku_taught',done:'gate:lolo',at:['rupu',27,5]},
+  {id:'boss',t:'Fütra kura wekufü',es:'Algo grande espera detrás de la puerta con cerradura.',en:'Something big waits behind the locked door.',from:'gate:lolo',done:'foe:lolo:boss',at:['lolo',10,8]}
+]);
+NB.addWarps([
+  {m:'Lof',es:'La comunidad',en:'The community',to:['lof',21,8]},
+  {m:'Lolo',es:'La entrada de la cueva',en:'The cave entrance',to:['rupu',25,7],req:'lolo_seen'}
+]);
 /* pic: the drawn battle frames in art/foes/<pic>/ ; size: how tall the foe stands in battle, in game pixels */
 NB.addFoes({
   kolokolo:{m:'kolokolo',pic:'kolokolo',hp:12,atk:3,def:0,xp:6,gold:3,color:'#b8742a',size:42},
@@ -1716,7 +1905,7 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',sky:'lafken'
        'T...=..............=...T',
        'T...====================',
        'T.......=..............T',
-       'T..I....=......,,......T',
+       'T..I....=......,,....w.T',
        'T.......=.....,,,..C...T',
        'T,,.....=....""....o...T',
        'TTTTTTTTTTTTTTTTTTTTTTTT'],
@@ -1730,6 +1919,7 @@ lof:{name:{m:'Lof',es:'La comunidad',en:'The community'},song:'lof',sky:'lafken'
      N('Entra a la ruka de la izquierda: ahí te explico cómo se habla a los wekufü.','Come into the ruka on the left: I will explain how to speak to the wekufü there.')]},
   {x:10,y:8,name:'',pic:'walker',look:WALKER,path:[[10,8],[10,6],[16,6],[16,8]],pause:50,
    lines:[N('Camino todo el día por el mismo camino. Así se ve una persona con una ruta fija.','I walk the same way all day. This is what a person on a set path looks like.')]},
+  {x:15,y:3,name:'Ngillakafe',pic:'weaver',look:{t:'F',c:'#2a6a4a',C:'#1a4a30',r:'#e0b040'},talk(){openShop({who:'Ngillakafe',items:['maki','kofke'],gear:['makun','futrawino']})}},
   {x:12,y:7,name:'Trewa',sheet:'trewa',wander:2,lines:[N('(El perro mueve la cola. Está dibujado desde una hoja de imágenes, no por el motor.)','(The dog wags its tail. It is drawn from a picture sheet, not by the engine.)')]}
  ]},
 ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
@@ -1738,7 +1928,7 @@ ruka1:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1
  npcs:[{x:6,y:2,name:'Kuku',pic:'kuku',look:KUKU,
    lines:[L('Kuku','Kiñe: amutunge.','"Le hablas a uno solo: amutu-nge. La terminación dice a cuántos les hablas."','"You are speaking to just one: amutu-nge. The ending says how many you are speaking to."'),
           L('Kuku','Epu: amutumu.','"Les hablas a los dos juntos: amutu-mu. Si fueran tres o más: -mün."','"You are speaking to both together: amutu-mu. If there were three or more: -mün."'),
-          N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.')]}]},
+          N('El fuego guarda la partida y devuelve las fuerzas.','The fire saves the game and gives your strength back.',)].concat([{fx(){if(!flag('kuku_taught')){setFlag('kuku_taught');persist()}},es:'Lo anoté en tu chillka. Ahora ve al este.',en:'I wrote it in your chillka. Now go east.',who:'',m:''}])}]},
 ruka2:{name:{m:'Ruka',es:'La casa',en:'The house'},song:'lof',floor:'_',indoor:1,
  rows:['WWWWWWWWW','W_______W','W_______W','W_______W','W_______W','WWWW_WWWW'],
  edges:{down:{to:'lof',x:19,y:4}},
@@ -1757,7 +1947,7 @@ rupu:{name:{m:'Rüpü',es:'El camino',en:'The road'},song:'coast',sky:'lafken',w
        'T,,.......~~~~......,,,,,,C..T',
        'T..........................##T',
        '===========================S#T',
-       'T..........................##T',
+       'T........................w.##T',
        'T..,,,,.......I......,,,.....T',
        'T.,,,,,,.....................T',
        'T..,,,,....o....."".....o....T',
@@ -1767,7 +1957,7 @@ rupu:{name:{m:'Rüpü',es:'El camino',en:'The road'},song:'coast',sky:'lafken',w
  signs:{'14,7':[N('En el pasto alto hay kolokolo que no se ven. Los que se ven pelean si los tocas.','Unseen kolokolo hide in the tall grass. The ones you can see fight when you touch them.')]},
  chests:{'26,3':{root:'umawtu'}},
  encounters:{rate:.12,on:',',parties:[['kolokolo'],['kolokolo','kolokolo']]},
- foes:[{x:20,y:8,pic:'kolokolo',party:['kolokolo','kolokolo','kolokolo'],wander:2},{x:25,y:8,pic:'kura',party:['kura'],wander:1}]},
+ foes:[{x:20,y:8,pic:'kolokolo',party:['kolokolo','kolokolo','kolokolo'],wander:2},{x:21,y:9,pic:'kura',party:['kura'],wander:1}]},
 lolo:{name:{m:'Lolo',es:'La cueva',en:'The cave'},song:'cave',floor:'_',pal:'cave',indoor:1,battle:{bg:'k_cave'},
  rows:['###############',
        '#______#______#',
