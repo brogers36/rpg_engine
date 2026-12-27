@@ -12,6 +12,10 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   land     art/land/<key>@2x.png              from KYLAND; a name matches itself, its numbered kinds (tree_lafken ->
                                               tree_lafken_0..2) and their variants (tree_koyam_0@rimu)
   bg       art/bg/<name>.webp                 from KYBG
+  --nmfoes a,b   art/foes/<id>/battle_<n>.png  from Ñampulkafe's own foes (namfoe.js NMFOE.idl, or NMFOE.en)
+  --nmdog id     art/people/<id>/...@2x.png    Ñampulkafe's spirit dog (namart.js NMDOG): down, up, left (its running
+                                              frames) and standleft (the frame it stands in)
+  --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
 --list prints every id each source holds, and writes nothing."""
 import sys,os,re,json,base64
 def load(src,fname,var):
@@ -60,6 +64,25 @@ def main():
         if name in VF:
             for i,u in enumerate(VF[name]):put(os.path.join(pack,'art','vfx',name,'fx_%d@2x.png'%i),u);n+=1
         else:miss.append('vfx:'+name)
+    NF=load(src,'namfoe.js','NMFOE')
+    for fid in opt('--nmfoes'):
+        fr=NF.get('idl',{}).get(fid) or ([NF['en'][fid]] if fid in NF.get('en',{}) else None)
+        if not fr:miss.append('nmfoes:'+fid);continue
+        for i,u in enumerate(fr):put(os.path.join(pack,'art','foes',fid,'battle_%d.png'%i),u);n+=1
+    for pid in opt('--nmdog'):
+        D=load(src,'namart.js','NMDOG')
+        if not D:miss.append('nmdog');continue
+        for key,name in (('D','down'),('U','up'),('R','left')):
+            for i,u in enumerate(D.get(key,[])):put(os.path.join(pack,'art','people',pid,'%s_%d@2x.png'%(name,i)),u);n+=1
+        if D.get('L'):put(os.path.join(pack,'art','people',pid,'standleft_0@2x.png'),D['L'][0]);n+=1
+    AN=load(src,'kuyanimdata.js','KYAN')
+    for pair in opt('--anim'):
+        a,b=(pair.split('=')+[pair])[:2]
+        if a not in AN:miss.append('anim:'+a);continue
+        for key,name in (('D','down'),('U','up'),('L','left')):
+            for i,u in enumerate(AN[a].get(key,[])):
+                if u:put(os.path.join(pack,'art','people',b,'%s_%d@2x.png'%(name,i)),u);n+=1
+        for i,u in enumerate(AN[a].get('I',[])[:1]):put(os.path.join(pack,'art','people',b,'standleft_%d@2x.png'%i),u);n+=1
     for name in opt('--bg'):
         if name in BG:put(os.path.join(pack,'art','bg',name+'.webp'),BG[name]);n+=1
         else:miss.append('bg:'+name)

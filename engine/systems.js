@@ -73,10 +73,12 @@ NB.on('line',l=>{   // the ÷ button on the dialogue box
    A task is open from its 'from' flag (or from the start) until its 'done' flag; both may be functions.
    The first open task is shown small at the top of the map, and all of them in the pause menu. */
 const qOn=(q,k)=>{const v=q[k];return v===undefined?k==='from':typeof v==='function'?!!v():flag(v)};
-const questList=()=>NB.quests.filter(q=>qOn(q,'from')).map(q=>({q,done:qOn(q,'done')}));
+/* a pack whose tasks are worked out as the story goes gives a function instead: NB.addQuestSource(F=>[{t,done,es,en,at}]) */
+NB.questSources=[];NB.addQuestSource=f=>NB.questSources.push(f);
+const questList=()=>NB.quests.filter(q=>qOn(q,'from')).map(q=>({q,done:qOn(q,'done')})).concat(...NB.questSources.map(f=>(f(S.flags)||[]).map(q=>({q,done:!!q.done}))));
 function openQuests(back){const ls=questList().sort((a,b)=>a.done-b.done).map(({q,done})=>L('',(done?'■ ':'▶ ')+(q.t||''),...NB.cfg.langs.map(l=>(done?(NB.strings.questDone[l]||'')+' ':'')+(q[l]||''))));
   say(ls.length?ls:[TL('questNone')],back)}
-NB.on('mapDraw',c=>{if(!NB.quests.length||active)return;const cur2=questList().find(x=>!x.done);if(!cur2)return;
+NB.on('mapDraw',c=>{if(!(NB.quests.length||NB.questSources.length)||active)return;const cur2=questList().find(x=>!x.done);if(!cur2)return;
   const t='▶ '+(cur2.q.t||G(cur2.q));c.font='bold 7px ui-monospace,Menlo,monospace';const w=Math.ceil(c.measureText(t).width)+10,x=Math.round(LW/2-w/2);
   c.fillStyle='rgba(17,14,48,.78)';c.fillRect(x,3,w,11);c.fillStyle='#e2c27a';c.fillRect(x,3,w,1);c.fillRect(x,13,w,1);c.fillStyle='#ffe9b0';c.textBaseline='top';c.fillText(t,x+5,5);
   /* a small arrow at the edge of the screen toward the task's place, when it is on this map */

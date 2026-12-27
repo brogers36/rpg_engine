@@ -64,3 +64,27 @@ function quiz(q,opts,cb){const o=opts.map(x=>({m:x.m,g:x.g===undefined?G(x):x.g,
   choose(q,o,v=>{sfx(v?'ok':'bad');cb(v)},false,o.length<4)}
 function showBanner(m,g){if(S&&S.nogloss&&m)g='';banner.querySelector('b').textContent=m||'';banner.querySelector('span').textContent=g||'';banner.style.display='block';
   clearTimeout(showBanner.t);showBanner.t=setTimeout(()=>banner.style.display='none',2200)}
+
+/* ---------- teaching interactions (from the games: Kuyfi Mapu's kyAsk3, Ñampulkafe's nmBuild) ---------- */
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const glossAt=arr=>arr[1+Math.max(0,NB.cfg.langs.indexOf(S&&S.gloss||LANG))]||arr[1]||'';
+/* choose the word that fits: opts [[word, gloss...]], ok the right word, why {word:[explanation per language], _:[...]}.
+   A wrong choice gets its own explanation and the question comes back; done(word) runs on the right one. */
+function pickWord(prompt,opts,ok,why,done){const ask=()=>choose(prompt,shuf(opts).map(o=>({m:o[0],v:o[0],g:S.hints===0?'':glossAt(o),hideG:true})),v=>{if(v===null)return;
+    NB.emit('answered','word',v===ok,prompt,ok);
+    if(v!==ok){sfx('bad');const w=why[v]||why._;return say([N(...w)],ask)}sfx('ok');done(v)},true,true);ask()}
+/* build the word yourself: first the root, then the ending. roots and ends are [[form, gloss...]]; ans the whole word;
+   why explains a wrong whole word, or a wrong root, or anything else (_) */
+function buildWord(prompt,roots,ends,ans,why,done){
+  const ask=()=>{const pr=Object.assign({},prompt);for(const l of NB.cfg.langs)pr[l]=(prompt[l]||'')+' · '+(NB.strings.buildRoot[l]||'');
+    choose(pr,shuf(roots).map(r=>({m:r[0]+'-',g:S.hints===0?'':glossAt(r),v:r[0],hideG:true})),rv=>{if(rv===null||rv===undefined)return;
+      choose(L('',rv+'-___',...NB.cfg.langs.map(l=>NB.strings.buildEnd[l]||'')),shuf(ends).map(e=>({m:'-'+e[0],g:S.hints===0?'':glossAt(e),v:e[0],hideG:true})),ev=>{if(ev===null||ev===undefined)return;
+        const w=rv+ev;NB.emit('answered','build',w===ans,prompt,ans);
+        if(w!==ans){sfx('bad');const y=why[w]||why[rv]||why._;return say([L(S.name,w+'?',...NB.cfg.langs.map(()=>'')),N(...y)],ask)}
+        sfx('ok');done(w)},true,true)},true,true)};ask()}
+/* ask for a few typed letters (a name): cb(text), or the default when left empty */
+function askText(prompt,def,cb,max){const ov=$('ask'),inp=ov.querySelector('input'),prev=active;
+  ov.querySelector('.p').textContent=G(prompt);inp.value=def||'';inp.maxLength=max||12;ov.style.display='block';
+  const fin=()=>{const v=(inp.value||'').trim()||def||'';ov.style.display='none';inp.blur();active=prev&&prev.kind==='ask'?null:prev;sfx('ok');cb(v)};
+  ov.querySelector('button').onclick=e=>{e.stopPropagation();fin()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin()}};
+  active={kind:'ask',a(){},b(){}};setTimeout(()=>{try{inp.focus();inp.select()}catch(e){}},50)}

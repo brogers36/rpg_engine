@@ -70,6 +70,9 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
 #desgp em{font-style:normal;font-weight:bold;color:#fff}
 #desgp i{color:#cfd8ff;font-size:.78em;max-width:9em;line-height:1.2}
 #desgp .dwarn,#desgp .dnote{color:#ffb060}#desgp .dnote{font-size:.8em}
+#ask{display:none;z-index:25;bottom:30%}#ask .p{margin-bottom:.6em;color:#dce6ff;font-style:italic}#ask .r{display:flex;gap:.5em}
+#ask input{flex:1;min-width:0;font:bold 1.2em ui-monospace,monospace;color:#fff;background:#110e30;border:2px solid #e2c27a;border-radius:3px;padding:.3em .5em;-webkit-user-select:text;user-select:text}
+#ask .opt{padding:.3em 1em;align-items:center}
 #mbtn{position:absolute;right:.5em;top:.5em;z-index:12;width:2.2em;height:2.2em;border-radius:50%;border:2px solid #e2c27a;background:#1a1648c8;color:#ffe48a;font:bold 1em ui-monospace,monospace;cursor:pointer;display:none;padding:0}
 #master{position:fixed;left:6px;top:6px;z-index:90;font:12px ui-monospace,monospace}
 #master button,#master select{font:inherit;background:#3a2a50;color:#ffe8a0;border:1px solid #e2c27a;border-radius:3px;padding:3px 6px;margin:0 2px 2px 0}
@@ -83,6 +86,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
     <div id="banner"><b></b><span></span></div>
     <div id="dlg" class="box"><div class="who"></div><canvas class="por hid"></canvas><div class="m"></div><div class="g"></div><div class="more">▼</div></div>
     <div id="desgp" class="box"></div>
+    <div id="ask" class="box"><div class="p"></div><div class="r"><input type="text" autocomplete="off" autocapitalize="words" spellcheck="false"><button class="opt">OK</button></div></div>
     <div id="menu" class="box"><div class="p"></div><div class="list"></div></div>
     <div id="title"><h1 id="tName"></h1><div class="sub" id="tSub"></div>
       <div class="row" id="tHeroes"></div>

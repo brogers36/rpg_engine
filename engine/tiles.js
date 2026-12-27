@@ -29,9 +29,9 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v)||rockCanvas(v)},drop:1});
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
-  NB.tile('R',{walk:false,g:'g'});
-  NB.tile('D',{walk:false,g:'g',
-    bump(x,y){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
+  const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};
+  NB.tile('R',{walk:false,g:'g',bump:door});   // a ruka tile listed in the map's doors is its way in, as in the games
+  NB.tile('D',{walk:false,g:'g',bump:door});
   NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},
     prop(x,y,f){const t=Math.floor(f/7)%3;return obj('fire'+t,16,20,c=>{
       ell(c,8,15,7,3.4,'#5a5a66');ell(c,8,14.4,6,2.6,'#2a2228');for(const [a,b] of [[2,15],[5,17],[9,17.4],[13,15.6],[3,13],[12,13]])ell(c,a,b,1.8,1.3,'#8e8e98');

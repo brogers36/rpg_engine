@@ -7,7 +7,7 @@ NB.pauseExtra=[];NB.pauseEntry=o=>NB.pauseExtra.push(o);
 function openPause(){
   if(mode!=='map'||active)return;persist();sfx('move');
   const o=[{m:TX('pItems'),v:'items'},{m:TX('pWords'),v:'words',dis:!S.roots.length}];
-  if(NB.quests.length)o.push({m:TX('pQuests'),v:'quests'});
+  if(NB.quests.length||NB.questSources.length)o.push({m:TX('pQuests'),v:'quests'});
   if(bookKeys().length){const b=TL('pBook');o.push({m:b.m||G(b),g:b.m?G(b):'',v:'book'})}
   o.push({m:TX('pStatus'),v:'status'},{m:TX('pSettings'),v:'set'});
   NB.pauseExtra.forEach((e,i)=>o.push({m:e.label(),v:'x'+i}));

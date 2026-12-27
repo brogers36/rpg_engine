@@ -30,7 +30,8 @@
 
    A foe (NB.addFoes) may have: fly:1 (blows do not reach it until it is brought down), armor:1 (blows do a third
    until it is broken), boss:1 (does not sleep, lose turns or flee), block:.2 (chance to block a blow),
-   quiz:'pool' (the question that finishes it), and moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.8,tell:[lines]},
+   quiz:'pool' (the question that finishes it), turn(B,foe,done) (its own way of fighting: return true once it has
+   taken its turn and will call done), and moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.8,tell:[lines]},
    {w:1,kind:'heal',n:8},{w:1,kind:'call',who:'id'}].
 
    Special words cost newen: NB.addSpecials({id:{m,es,en,cost:2, heal:8 | all:1.5 | one:3 | twice:1 | run(B,actor,done)}}).
@@ -143,6 +144,8 @@ NB.rules('verbs',{
     if(st.down>0)st.down--;
     if(st.stun>0){st.stun--;VB.note(f,'✶','#ffe48a');return B.wait(24,()=>{if(!st.stun)B.tween(f,'oy',0,6,'out');done()})}
     if(st.held&&!f.def.boss){st.held=0;VB.note(f,'■');return B.wait(24,done)}
+    f.n=(f.n||0)+1;   // f.n: how many turns this foe has taken
+    if(f.def.turn&&f.def.turn(B,f,done)===true)return;   // the foe's own way of fighting (it must call done)
     const mv=f.def.moves||[{w:1,kind:'hit'}],tot=mv.reduce((a,m)=>a+(m.w||1),0);let r=Math.random()*tot,m=mv[0];for(const q of mv){if((r-=(q.w||1))<0){m=q;break}}
     if(m.kind==='heal'&&f.hp<f.max*.7){const n=m.n||Math.round(f.max*.15);f.hp=Math.min(f.max,f.hp+n);B.float(f.x,f.y-(f.def.size||28),'+'+n,'#a0f0b8');sfx('heal');return B.wait(30,done)}
     if(m.kind==='call'&&NB.foes[m.who]&&B.alive().length<4){sfx('enc');B.addFoe(m.who);return B.wait(34,done)}

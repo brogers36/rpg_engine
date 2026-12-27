@@ -27,7 +27,7 @@ addEventListener('pointerdown',()=>auInit(),{capture:true});
 (function(){
   const sc=$('screen'),pts=new Map();let t0=0,sx=0,sy=0,moved=false,walked=false,two=false,lp=null;
   const stop=()=>{for(const k in held)held[k]=0};
-  const onUI=e=>e.target.closest&&e.target.closest('button,#dlg,#menu,#title,#master');
+  const onUI=e=>e.target.closest&&e.target.closest('button,input,#dlg,#menu,#title,#master,#ask,#desgp');
   sc.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||onUI(e))return;
     pts.set(e.pointerId,1);
     if(pts.size===2){two=true;clearTimeout(lp);stop();return}

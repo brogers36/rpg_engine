@@ -55,7 +55,7 @@ def main():
     def page(tags,pwa):
         h=head
         if not pwa:
-            i0=h.find('<!--PWA-->');i1=h.find('<!--/PWA-->');h=h[:i0]+h[i1+len('<!--/PWA-->'):]
+            i0=h.find('<!--PWA-->');i1=h.find('<!--/PWA-->');h=h[:i0]+'<link rel="icon" href="data:,">'+h[i1+len('<!--/PWA-->'):]   # one page with no files beside it: no icon to ask for
         return h.replace('<!--NB_ART-->',tags)+js+'\n'+tail
     inline=''.join('<script>'+b+'</script>\n' for b in bodies)
     if master:

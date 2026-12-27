@@ -10,9 +10,15 @@
      edges      {right:{to:'map2',x:1,y:9,req:'flag',reqMsg:[lines]}}   walking off that side
      doors      {'x,y':{to,x,y}}  (tile 'D')     stairs {'x,y':{to,x,y}}  (tile 'S')
      signs      {'x,y':[lines] or function}   (tile 'I')
-     chests     {'x,y':{item:'id',n:1} | {gold:10} | {key:1} | {root:'id'} | {say:[lines]}}   (tile 'C')
-     npcs       [{x,y,name,look|sheet,dir,path:[[x,y],...],wander:2,lines:[...] or talk(e),show:fn}]
-     foes       [{x,y,party:['id',...],look|sheet,wander:3,boss:1,id:'key',show:fn}]   visible, fought on touch
+     chests     {'x,y':{item:'id',n:1} | {gold:10} | {key:1} | {root:'id'} | {say:[lines]} | {run(){}}}   (tile 'C')
+     npcs       [{x,y,name,look|sheet|pic,dir,path:[[x,y],...],wander:2,lines:[...] or talk(e),show:fn,
+                  bub:['...'] (what floats over their head when the player is near), touch(e) (walked into)}]
+     things     [{x,y,draw(c,px,py,e),act(e),touch(e),solid:false}]   anything with its own drawing (a ring of light, a door that speaks)
+     foes       [{x,y,party:['id',...],look|sheet|pic,wander:3,boss:1,mini:1,id:'key',flag:'name',show:fn,
+                  pre:[lines] (said before the fight), then() (after it is won), song:'name'}]   visible, fought on touch
+     snow:1     the grass of this map is snow          variant:'pukem'   use art/land/<key>@pukem
+     filter:'css filter'   a colour cast over the whole screen on this map (a place outside of time)
+     noFollow:1  followers stay out of this map
      encounters {rate:.06,parties:[['id'],['id','id']],on:',.'}  random fights while walking those tiles
      onEnter()  runs when the map has loaded
    ============================================================ */
@@ -33,9 +39,10 @@ function loadMap(id,x,y,dir){
   P.ox=P.fx=P.x;P.oy=P.fy=P.y;P.t=0;P.moving=false;P.bump=0;if(dir)P.dir=dir;
   ents=[];
   (d.npcs||[]).forEach((n,i)=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'npc',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,def:n}))});
-  (d.foes||[]).forEach((n,i)=>{const fid='foe:'+id+':'+(n.id||i);if((n.boss&&flag(fid))||(n.show&&!n.show()))return;
+  (d.things||[]).forEach(n=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'thing',solid:true},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,wait:1e9,def:n}))});
+  (d.foes||[]).forEach((n,i)=>{const fid=n.flag||('foe:'+id+':'+(n.id||i));if(((n.boss||n.mini||n.flag)&&flag(fid))||(n.show&&!n.show()))return;
     ents.push(Object.assign({kind:'foe',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,fid,def:n}))});
-  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
+  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';cv.style.filter=d.filter||'';trailReset();
   if(d.song)playSong(d.song);
   if(d.name)showBanner(d.name.m||G(d.name),d.name.m?G(d.name):'');
   if(d.onEnter)d.onEnter();NB.emit('mapLoaded',id)}
@@ -67,11 +74,12 @@ function tryMove(d){
   P.dir=d;const [dx,dy]=DV[d],nx=P.x+dx,ny=P.y+dy;
   if(!inB(nx,ny))return edge(d);
   const e=entAt(nx,ny);
-  if(e){if(e.kind==='foe')engage(e);return}
+  if(e&&(e.solid!==false||e.touch)){if(e.kind==='foe')engage(e);else if(e.touch&&!P.bump){P.bump=1;e.touch(e)}if(e.solid!==false)return}
   const t=tileAt(nx,ny);
   if(t.bump&&t.bump(nx,ny,dx,dy))return;
   P.bump=0;
   if(!t.walk)return;
+  TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);
   P.ox=P.x;P.oy=P.y;P.x=nx;P.y=ny;P.t=0;P.moving=true;P.spd=NB.emit('speed')||.125}
 function edge(d){const E=M.edges&&M.edges[d];if(!E)return;
   if(E.req&&!flag(E.req)){if(!P.bump){P.bump=1;say(E.reqMsg)}return}
@@ -83,7 +91,10 @@ function onStep(){
   if(en&&(!en.on||en.on.indexOf(grid[P.y][P.x])>=0)&&Math.random()<en.rate&&!(S.safe>0))startBattle(en.parties[rnd(en.parties.length)],{})}
 function interact(){
   const [dx,dy]=DV[P.dir],tx=P.x+dx,ty=P.y+dy,e=entAt(tx,ty);
-  if(e){if(e.kind==='npc'){e.dir=OPP[P.dir];e.wait=Math.max(e.wait,90);sfx('ok');TALKER=e;if(e.talk)e.talk(e);else if(e.lines)say(typeof e.lines==='function'?e.lines(e):e.lines)}else engage(e);return}
+  if(e){if(e.kind==='npc'){if(!e.fixed)e.dir=OPP[P.dir];e.wait=Math.max(e.wait,90);sfx('ok');TALKER=e;if(e.talk)e.talk(e);else if(e.lines)say(typeof e.lines==='function'?e.lines(e):e.lines)}
+    else if(e.kind==='thing'){if(e.act)e.act(e);else if(e.touch)e.touch(e)}else engage(e);return}
+  const fo=followers().find((f,k)=>{const q=TRAIL[k]||[P.x,P.y];return q[0]===tx&&q[1]===ty});
+  if(fo&&fo.def.talk){sfx('ok');return fo.def.talk()}
   if(!inB(tx,ty))return;const t=tileAt(tx,ty);if(t.act)t.act(tx,ty)}
 function pushBlock(bx,by,dx,dy){
   const tx=bx+dx,ty=by+dy;if(!inB(tx,ty)||entAt(tx,ty))return;const t=grid[ty][tx];
@@ -99,6 +110,7 @@ function pullBlock(bx,by){const [dx,dy]=DV[P.dir],px2=P.x-dx,py2=P.y-dy;
   grid[by][bx]=M.floor;grid[P.y][P.x]='B';sfx('drag');buildLayers();
   P.ox=P.x;P.oy=P.y;P.x=px2;P.y=py2;P.t=0;P.moving=true;P.spd=.125;P.pull=1}
 function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y,'c',true);sfx('pick');
+  if(c.run){persist();return c.run()}   // a chest that does its own thing
   let lines;
   if(c.gold){S.gold+=c.gold;lines=[TL('gotGold',c.gold,NB.cfg.currency.m||G(NB.cfg.currency))]}
   else if(c.key){S.keys+=c.key;lines=[TL('key')]}
@@ -107,7 +119,17 @@ function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y
   else lines=[TL('chestEmpty')];
   persist();say((c.say||[]).concat(lines),c.then)}
 function savePoint(){S.hp=NB.stat.maxHP();for(const q of S.party||[])q.hp=(NB.members[q.id]||{}).max||q.hp;S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
-function engage(e){startBattle(e.party,{ent:e,boss:!!e.boss})}
+function engage(e){const go=()=>startBattle(e.party,{ent:e,boss:!!(e.boss||e.mini),song:e.song,then:e.then});
+  if(e.pre&&!e.preSeen){e.preSeen=1;return say(e.pre,go)}go()}
+/* ---------- followers: those who walk behind the player, one step each (a dog, a companion) ----------
+   NB.addFollowers({id:{pic|sheet|look|draw(c,px,py,e), talk(), glow:'r,g,b'}}); the ones in S.follow are with the player.
+   They block nothing: the player can turn round and walk through them. */
+NB.followers={};NB.addFollowers=o=>Object.assign(NB.followers,o);
+let TRAIL=[];
+function trailReset(){TRAIL=[];for(let i=0;i<8;i++)TRAIL.push([P.x,P.y])}
+function followers(){if(!S||!M||M.noFollow)return[];const out=[];for(const id of S.follow||[]){const d=NB.followers[id];if(d)out.push({id,def:d})}return out}
+function follow(id){S.follow=S.follow||[];if(S.follow.indexOf(id)<0)S.follow.push(id);persist()}
+function unfollow(id){S.follow=(S.follow||[]).filter(q=>q!==id);persist()}
 
 function stepEnts(){
   for(const e of ents){if(e.gone)continue;
@@ -141,13 +163,23 @@ function drawMap(c){
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
   const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
+  followers().forEach((f,k)=>{const to=TRAIL[k]||[P.x,P.y],fr=TRAIL[k+1]||to,t=P.moving?P.t:1,a=P.moving?fr:to,fx=a[0]+(to[0]-a[0])*t,fy=a[1]+(to[1]-a[1])*t,dx=to[0]-fr[0],dy=to[1]-fr[1];
+    f.def._dir=dx||dy?(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')):(f.def._dir||P.dir);
+    if(!P.moving&&to[0]===P.x&&to[1]===P.y)return;   // still standing on the player's own tile (just arrived): not drawn until there is room
+    list.push({e:Object.assign({},f.def,{kind:'npc',dir:f.def._dir,moving:P.moving&&(dx||dy)}),px:fx*T+ox,py:fy*T+oy,base:fy*T+15.2})});
   for(const p of PROPS){const cvp=p.cv||p.t.prop(p.x,p.y,frame);if(!cvp)continue;
     const pic=cvp.im?cvp:null;if(pic&&!okIm(pic))continue;
     const w=pic?pic.im.naturalWidth*pic.k:cvp.width,h=pic?pic.im.naturalHeight*pic.k:cvp.height;
     const px=p.cv?p.px+ox:p.x*T+ox+8-w/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-h+(p.t.drop||0):p.t.pdy);
     if(px>LW||py>LH||px+w<0||py+h<0)continue;list.push({cv:pic?pic.im:cvp,px:Math.round(px*2)/2,py:Math.round(py*2)/2,w,h,base:p.base,smoke:p.smoke,ox,oy})}
   list.sort((a,b)=>a.base-b.base);
-  for(const o of list){if(o.cv){c.drawImage(o.cv,o.px,o.py,o.w,o.h);if(o.smoke)smoke(c,o.smoke[0]+o.ox,o.smoke[1]+o.oy)}else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
+  for(const o of list){if(o.cv){c.drawImage(o.cv,o.px,o.py,o.w,o.h);if(o.smoke)smoke(c,o.smoke[0]+o.ox,o.smoke[1]+o.oy)}else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);
+    else{if(o.e.glow){c.save();c.globalCompositeOperation='lighter';const g=c.createRadialGradient(o.px+8,o.py+8,1,o.px+8,o.py+8,14);g.addColorStop(0,'rgba('+o.e.glow+',.18)');g.addColorStop(1,'rgba('+o.e.glow+',0)');c.fillStyle=g;c.fillRect(o.px-6,o.py-6,28,28);c.restore()}
+      drawActor(c,o.e,o.px,o.py)}}
+  /* what people say to themselves: a small bubble over anyone near enough who has one */
+  if(!active)for(const e of ents){if(e.gone||!e.bub||Math.abs(e.x-P.x)+Math.abs(e.y-P.y)>5)continue;const ph=Math.floor((frame+e.hx*37+e.hy*91)/150);if((frame+e.hx*37+e.hy*91)%150>95)continue;
+    const t=e.bub[ph%e.bub.length],fx=(e.moving?e.ox+(e.x-e.ox)*e.t:e.x)*T+ox+8,fy=(e.moving?e.oy+(e.y-e.oy)*e.t:e.y)*T+oy-20;c.font='bold 6px ui-monospace,Menlo,monospace';const w=Math.ceil(c.measureText(t).width)+6;
+    c.fillStyle='#1a1648';c.fillRect(Math.round(fx-w/2)-1,fy-1,w+2,11);c.fillStyle='#f4ecd8';c.fillRect(Math.round(fx-w/2),fy,w,9);c.fillRect(Math.round(fx)-1,fy+9,3,2);c.fillStyle='#1a1648';c.textBaseline='top';c.fillText(t,Math.round(fx-w/2)+3,fy+2)}
   /* the player never disappears behind a tree crown or a roof: drawn once more, faintly, over everything */
   c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
   drawSky(c,ox,oy);

@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='225eede-202612271102';</script>
+<script>window.NB_BUILD='fb70028-202612271122';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -70,6 +70,9 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
 #desgp em{font-style:normal;font-weight:bold;color:#fff}
 #desgp i{color:#cfd8ff;font-size:.78em;max-width:9em;line-height:1.2}
 #desgp .dwarn,#desgp .dnote{color:#ffb060}#desgp .dnote{font-size:.8em}
+#ask{display:none;z-index:25;bottom:30%}#ask .p{margin-bottom:.6em;color:#dce6ff;font-style:italic}#ask .r{display:flex;gap:.5em}
+#ask input{flex:1;min-width:0;font:bold 1.2em ui-monospace,monospace;color:#fff;background:#110e30;border:2px solid #e2c27a;border-radius:3px;padding:.3em .5em;-webkit-user-select:text;user-select:text}
+#ask .opt{padding:.3em 1em;align-items:center}
 #mbtn{position:absolute;right:.5em;top:.5em;z-index:12;width:2.2em;height:2.2em;border-radius:50%;border:2px solid #e2c27a;background:#1a1648c8;color:#ffe48a;font:bold 1em ui-monospace,monospace;cursor:pointer;display:none;padding:0}
 #master{position:fixed;left:6px;top:6px;z-index:90;font:12px ui-monospace,monospace}
 #master button,#master select{font:inherit;background:#3a2a50;color:#ffe8a0;border:1px solid #e2c27a;border-radius:3px;padding:3px 6px;margin:0 2px 2px 0}
@@ -83,6 +86,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
     <div id="banner"><b></b><span></span></div>
     <div id="dlg" class="box"><div class="who"></div><canvas class="por hid"></canvas><div class="m"></div><div class="g"></div><div class="more">▼</div></div>
     <div id="desgp" class="box"></div>
+    <div id="ask" class="box"><div class="p"></div><div class="r"><input type="text" autocomplete="off" autocapitalize="words" spellcheck="false"><button class="opt">OK</button></div></div>
     <div id="menu" class="box"><div class="p"></div><div class="list"></div></div>
     <div id="title"><h1 id="tName"></h1><div class="sub" id="tSub"></div>
       <div class="row" id="tHeroes"></div>
@@ -103,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.6.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.7.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -181,7 +185,7 @@ let SLOT=1;
 const slotKey=n=>saveKey()+(n>1?'_s'+n:'');
 function newState(hero){const c=NB.cfg,h=c.heroes[hero]?hero:Object.keys(c.heroes)[0];
   const s={v:1,hero:h,name:c.heroes[h].name,gloss:LANG,map:c.start.map,x:c.start.x,y:c.start.y,dir:'down',
-    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,party:[],sp:0,specials:[],
+    hp:24,baseMax:24,baseAtk:5,baseDef:1,lvl:1,xp:0,gold:0,items:{},gear:{},roots:[],flags:{},keys:0,party:[],sp:0,specials:[],follow:[],
     save:{map:c.start.map,x:c.start.x,y:c.start.y},time:0};
   if(c.newState)Object.assign(s,c.newState(s)||{});return s}
 function persist(){try{if(typeof M!=='undefined'&&M&&mode==='map'){S.map=CUR;S.x=P.x;S.y=P.y;S.dir=P.dir}localStorage.setItem(slotKey(SLOT),JSON.stringify(S))}catch(e){}}
@@ -428,6 +432,30 @@ function quiz(q,opts,cb){const o=opts.map(x=>({m:x.m,g:x.g===undefined?G(x):x.g,
 function showBanner(m,g){if(S&&S.nogloss&&m)g='';banner.querySelector('b').textContent=m||'';banner.querySelector('span').textContent=g||'';banner.style.display='block';
   clearTimeout(showBanner.t);showBanner.t=setTimeout(()=>banner.style.display='none',2200)}
 
+/* ---------- teaching interactions (from the games: Kuyfi Mapu's kyAsk3, Ñampulkafe's nmBuild) ---------- */
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const glossAt=arr=>arr[1+Math.max(0,NB.cfg.langs.indexOf(S&&S.gloss||LANG))]||arr[1]||'';
+/* choose the word that fits: opts [[word, gloss...]], ok the right word, why {word:[explanation per language], _:[...]}.
+   A wrong choice gets its own explanation and the question comes back; done(word) runs on the right one. */
+function pickWord(prompt,opts,ok,why,done){const ask=()=>choose(prompt,shuf(opts).map(o=>({m:o[0],v:o[0],g:S.hints===0?'':glossAt(o),hideG:true})),v=>{if(v===null)return;
+    NB.emit('answered','word',v===ok,prompt,ok);
+    if(v!==ok){sfx('bad');const w=why[v]||why._;return say([N(...w)],ask)}sfx('ok');done(v)},true,true);ask()}
+/* build the word yourself: first the root, then the ending. roots and ends are [[form, gloss...]]; ans the whole word;
+   why explains a wrong whole word, or a wrong root, or anything else (_) */
+function buildWord(prompt,roots,ends,ans,why,done){
+  const ask=()=>{const pr=Object.assign({},prompt);for(const l of NB.cfg.langs)pr[l]=(prompt[l]||'')+' · '+(NB.strings.buildRoot[l]||'');
+    choose(pr,shuf(roots).map(r=>({m:r[0]+'-',g:S.hints===0?'':glossAt(r),v:r[0],hideG:true})),rv=>{if(rv===null||rv===undefined)return;
+      choose(L('',rv+'-___',...NB.cfg.langs.map(l=>NB.strings.buildEnd[l]||'')),shuf(ends).map(e=>({m:'-'+e[0],g:S.hints===0?'':glossAt(e),v:e[0],hideG:true})),ev=>{if(ev===null||ev===undefined)return;
+        const w=rv+ev;NB.emit('answered','build',w===ans,prompt,ans);
+        if(w!==ans){sfx('bad');const y=why[w]||why[rv]||why._;return say([L(S.name,w+'?',...NB.cfg.langs.map(()=>'')),N(...y)],ask)}
+        sfx('ok');done(w)},true,true)},true,true)};ask()}
+/* ask for a few typed letters (a name): cb(text), or the default when left empty */
+function askText(prompt,def,cb,max){const ov=$('ask'),inp=ov.querySelector('input'),prev=active;
+  ov.querySelector('.p').textContent=G(prompt);inp.value=def||'';inp.maxLength=max||12;ov.style.display='block';
+  const fin=()=>{const v=(inp.value||'').trim()||def||'';ov.style.display='none';inp.blur();active=prev&&prev.kind==='ask'?null:prev;sfx('ok');cb(v)};
+  ov.querySelector('button').onclick=e=>{e.stopPropagation();fin()};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin()}};
+  active={kind:'ask',a(){},b(){}};setTimeout(()=>{try{inp.focus();inp.select()}catch(e){}},50)}
+
 /* ============================================================
    NODNARB · input
    Keyboard: arrows or WASD move; Z, Space or Enter = A (talk, confirm); X, Escape or Backspace = B (back);
@@ -457,7 +485,7 @@ addEventListener('pointerdown',()=>auInit(),{capture:true});
 (function(){
   const sc=$('screen'),pts=new Map();let t0=0,sx=0,sy=0,moved=false,walked=false,two=false,lp=null;
   const stop=()=>{for(const k in held)held[k]=0};
-  const onUI=e=>e.target.closest&&e.target.closest('button,#dlg,#menu,#title,#master');
+  const onUI=e=>e.target.closest&&e.target.closest('button,input,#dlg,#menu,#title,#master,#ask,#desgp');
   sc.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||onUI(e))return;
     pts.set(e.pointerId,1);
     if(pts.size===2){two=true;clearTimeout(lp);stop();return}
@@ -715,7 +743,16 @@ function edgeDist(tx,ty,lx,ly,pred){let d=99;const E=15.5;
   return d}
 const isLand=g=>g!==null&&g!=='w',isWater=g=>g==='w',isGrassy=g=>g==='g'||g==='t',isOpen=g=>g!==null&&g!=='r'&&g!=='x';
 /* grass: a six-step ramp chosen by two layers of noise and dithered; tufts; now and then a flower (the games' ctGrass) */
+let SNOWG=false;
+/* snow where a map says snow:1: a cold white in soft drifts, blue in the hollows, a glint here and there, dry stalks */
+function snowPix(gx,gy){let n=vnoise(gx,gy,40,105)*.7+vnoise(gx,gy,12,106)*.3;n=Math.max(0,Math.min(1,(n-.2)/.6));
+  const ramp=[[176,196,226],[202,216,238],[224,232,246],[240,244,252],[252,253,255]];let col=ditherRamp(ramp,n,gx,gy);
+  const d=vnoise(gx,gy*2.2,26,107);if(d>.56&&d<.6)col=lerp3(col,[150,174,214],.55);                       // the shadowed lip of a drift
+  if(h2(gx,gy,108)<.006)return[255,255,255];
+  if(h2(gx>>3,gy>>3,109)<.05){const lx=gx&7,ly=gy&7;if(lx===3&&ly>2&&ly<7)return[122,104,72];if((lx===2||lx===4)&&ly===3)return[150,130,92]}
+  return col}
 function ctGrass(gx,gy){
+  if(SNOWG)return snowPix(gx,gy);
   let n=vnoise(gx,gy,44,5)*.75+vnoise(gx,gy,14,6)*.25;n=Math.max(0,Math.min(1,(n-.22)/.56));
   const ramp=[lerp3(PL.G0,PL.G1,.35),PL.G1,lerp3(PL.G1,PL.G2,.5),PL.G2,lerp3(PL.G2,PL.G3,.4),lerp3(PL.G2,PL.G3,.7)];
   let col=ditherRamp(ramp,n,gx,gy);
@@ -725,7 +762,7 @@ function ctGrass(gx,gy){
 /* tall grass: blades four pixels high with light tips, thinning out toward its edge */
 function tallGrass(gx,gy,tx,ty,lx,ly){
   const base=ctGrass(gx,gy),de=edgeDist(tx,ty,lx,ly,g=>g!==null&&g!=='t');
-  if(de<1.5+vnoise(gx,gy,6,72)*3)return base;
+  if(SNOWG||de<1.5+vnoise(gx,gy,6,72)*3)return base;
   const row=Math.floor((gy+((gx>>1)%2)*2)/5),v=(gy+((gx>>1)%2)*2)%5,b=h2(gx,row,71);
   if(b<.62){if(v===0)return lerp3(PL.G3,b<.08?PL.FY:[255,255,255],b<.08?.5:.22);if(v<4)return b<.3?PL.G1:lerp3(PL.G0,PL.G1,.3)}
   return lerp3(base,PL.G0,.5)}
@@ -798,7 +835,7 @@ function gpix(gx,gy,f,gov){
   return [0,0,0]}
 /* paint the whole ground once per map; water gets three frames */
 function buildGround(){
-  applyPal(M);const w=M.w*T,h=M.h*T;
+  applyPal(M);SNOWG=!!M.snow;const w=M.w*T,h=M.h*T;
   GT=grid.map(r=>r.map(ch=>{const t=NB.tiles[ch]||{};if(t.g)return t.g;const u=NB.tiles[t.under||M.floor]||{};return u.g||(NB.tiles[M.floor]||{}).g||'g'}));
   /* how far each water tile is from land, in tiles: the depth of lakes and sea */
   WD=GT.map(r=>r.map(g=>g==='w'?99:0));
@@ -831,7 +868,8 @@ NB.art={imgs:{},sheets:{},
    The games keep their drawn art as loose frames, not sheets. A pack does the same: it drops files into art/ and
    the engine finds them by name, with nothing to register.
      art/people/<id>/<dir>_<n>.png     a person's frames: dir is down, up, left (right is left mirrored unless given),
-                                       battle (the battle pose). Used by pic:'<id>' on a hero or a person.
+                                       battle (the battle pose), stand<dir> (standing still, if not step 0).
+                                       Used by pic:'<id>' on a hero or a person.
      art/foes/<id>/battle_<n>.png      a foe's battle frames (one is enough); <dir>_<n> for walking on the map
      art/land/<key>.png                things on the land: tree_<style>_<0-2>, rock_<0-1>, ruka_<w>x<h>, bush_<n>;
                                        <key>@<variant> is used on maps with variant:'<variant>' (a season, an era)
@@ -849,7 +887,11 @@ NB.art.set=function(kind,id){const key=kind+'/'+id;if(key in this.sets)return th
   return this.sets[key]=any?out:null};
 const okIm=f=>f&&f.im.complete&&f.im.naturalWidth>0;
 /* one frame of a set for a direction and a step; right falls back to left mirrored */
-function setFrame(set,dir,step){let d=dir||'down',flip=false;if(!set[d]){if(d==='right'&&set.left){d='left';flip=true}else if(d==='left'&&set.right){d='right';flip=true}else d=set.down?'down':null}
+function setFrame(set,dir,step,still,cycle){let d=dir||'down',flip=false;
+  if(still){const a='stand'+d,b=d==='right'?'standleft':d==='left'?'standright':null;   // stand<dir>_<n>: the frame for standing still, if it is not the first step
+    if(set[a]&&okIm(set[a][0]))return{f:set[a][0],flip:false};if(b&&set[b]&&okIm(set[b][0]))return{f:set[b][0],flip:true}}
+  if(cycle&&set[d]&&set[d].length){const f=set[d][step%set[d].length];if(okIm(f))return{f,flip:false}}
+  if(cycle&&d==='right'&&set.left){const f=set.left[step%set.left.length];if(okIm(f))return{f,flip:true}}if(!set[d]){if(d==='right'&&set.left){d='left';flip=true}else if(d==='left'&&set.right){d='right';flip=true}else d=set.down?'down':null}
   if(!d)return null;const fr=set[d],n=fr.length,i=n>=4?[0,1,0,3][step%4]:step%n,f=fr[i]||fr[0];return okIm(f)?{f,flip}:null}
 function drawFrame(c,f,flip,cx,by,k2){const k=f.k*(k2||1),w=f.im.naturalWidth*k,h=f.im.naturalHeight*k,X=Math.round((cx-w/2)*2)/2,Y=Math.round((by-h)*2)/2;
   if(flip){c.save();c.translate(X+w,Y);c.scale(-1,1);c.drawImage(f.im,0,0,w,h);c.restore()}else c.drawImage(f.im,X,Y,w,h);return h}
@@ -860,7 +902,7 @@ function whiteOf(im){let cv2=WHITE.get(im);if(!cv2){const [a,g]=mk(im.naturalWid
 function drawActor(c,e,px,py){
   const step=e.moving?Math.floor(frame/8):0;px=Math.round(px);py=Math.round(py);
   const set=e.pic&&NB.art.set(e.kind==='foe'?'foes':'people',e.pic);
-  if(set){const q=setFrame(set,e.dir,step);
+  if(set){const q=setFrame(set,e.dir,step,!e.moving,e.cycle);   // cycle:1 on a person: its frames are a full cycle, played in order
     if(q){if(!e.ghost)ell(c,px+8.5,py+15.5,8,2.6,'rgba(0,10,20,.32)');drawFrame(c,q.f,q.flip,px+8,py+16);return}
     if(set.battle&&okIm(set.battle[0])){   // a foe with only its battle picture: shown small on the map, as the games do
       const f=set.battle[Math.floor(frame/16)%set.battle.length]||set.battle[0],hgt=e.boss?30:22,d=NB.foes[e.party&&e.party[0]]||{};
@@ -923,9 +965,9 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v)||rockCanvas(v)},drop:1});
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
-  NB.tile('R',{walk:false,g:'g'});
-  NB.tile('D',{walk:false,g:'g',
-    bump(x,y){const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true}});
+  const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};
+  NB.tile('R',{walk:false,g:'g',bump:door});   // a ruka tile listed in the map's doors is its way in, as in the games
+  NB.tile('D',{walk:false,g:'g',bump:door});
   NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},
     prop(x,y,f){const t=Math.floor(f/7)%3;return obj('fire'+t,16,20,c=>{
       ell(c,8,15,7,3.4,'#5a5a66');ell(c,8,14.4,6,2.6,'#2a2228');for(const [a,b] of [[2,15],[5,17],[9,17.4],[13,15.6],[3,13],[12,13]])ell(c,a,b,1.8,1.3,'#8e8e98');
@@ -1037,9 +1079,15 @@ function drawSky(c,ox,oy){
      edges      {right:{to:'map2',x:1,y:9,req:'flag',reqMsg:[lines]}}   walking off that side
      doors      {'x,y':{to,x,y}}  (tile 'D')     stairs {'x,y':{to,x,y}}  (tile 'S')
      signs      {'x,y':[lines] or function}   (tile 'I')
-     chests     {'x,y':{item:'id',n:1} | {gold:10} | {key:1} | {root:'id'} | {say:[lines]}}   (tile 'C')
-     npcs       [{x,y,name,look|sheet,dir,path:[[x,y],...],wander:2,lines:[...] or talk(e),show:fn}]
-     foes       [{x,y,party:['id',...],look|sheet,wander:3,boss:1,id:'key',show:fn}]   visible, fought on touch
+     chests     {'x,y':{item:'id',n:1} | {gold:10} | {key:1} | {root:'id'} | {say:[lines]} | {run(){}}}   (tile 'C')
+     npcs       [{x,y,name,look|sheet|pic,dir,path:[[x,y],...],wander:2,lines:[...] or talk(e),show:fn,
+                  bub:['...'] (what floats over their head when the player is near), touch(e) (walked into)}]
+     things     [{x,y,draw(c,px,py,e),act(e),touch(e),solid:false}]   anything with its own drawing (a ring of light, a door that speaks)
+     foes       [{x,y,party:['id',...],look|sheet|pic,wander:3,boss:1,mini:1,id:'key',flag:'name',show:fn,
+                  pre:[lines] (said before the fight), then() (after it is won), song:'name'}]   visible, fought on touch
+     snow:1     the grass of this map is snow          variant:'pukem'   use art/land/<key>@pukem
+     filter:'css filter'   a colour cast over the whole screen on this map (a place outside of time)
+     noFollow:1  followers stay out of this map
      encounters {rate:.06,parties:[['id'],['id','id']],on:',.'}  random fights while walking those tiles
      onEnter()  runs when the map has loaded
    ============================================================ */
@@ -1060,9 +1108,10 @@ function loadMap(id,x,y,dir){
   P.ox=P.fx=P.x;P.oy=P.fy=P.y;P.t=0;P.moving=false;P.bump=0;if(dir)P.dir=dir;
   ents=[];
   (d.npcs||[]).forEach((n,i)=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'npc',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,def:n}))});
-  (d.foes||[]).forEach((n,i)=>{const fid='foe:'+id+':'+(n.id||i);if((n.boss&&flag(fid))||(n.show&&!n.show()))return;
+  (d.things||[]).forEach(n=>{if(n.show&&!n.show())return;ents.push(Object.assign({kind:'thing',solid:true},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,wait:1e9,def:n}))});
+  (d.foes||[]).forEach((n,i)=>{const fid=n.flag||('foe:'+id+':'+(n.id||i));if(((n.boss||n.mini||n.flag)&&flag(fid))||(n.show&&!n.show()))return;
     ents.push(Object.assign({kind:'foe',dir:'down',wait:rnd(60),pi:0},n,{ox:n.x,oy:n.y,hx:n.x,hy:n.y,t:0,moving:false,fid,def:n}))});
-  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';
+  buildGround();buildLayers();mode='map';fade=1;$('mbtn').style.display='block';cv.style.filter=d.filter||'';trailReset();
   if(d.song)playSong(d.song);
   if(d.name)showBanner(d.name.m||G(d.name),d.name.m?G(d.name):'');
   if(d.onEnter)d.onEnter();NB.emit('mapLoaded',id)}
@@ -1094,11 +1143,12 @@ function tryMove(d){
   P.dir=d;const [dx,dy]=DV[d],nx=P.x+dx,ny=P.y+dy;
   if(!inB(nx,ny))return edge(d);
   const e=entAt(nx,ny);
-  if(e){if(e.kind==='foe')engage(e);return}
+  if(e&&(e.solid!==false||e.touch)){if(e.kind==='foe')engage(e);else if(e.touch&&!P.bump){P.bump=1;e.touch(e)}if(e.solid!==false)return}
   const t=tileAt(nx,ny);
   if(t.bump&&t.bump(nx,ny,dx,dy))return;
   P.bump=0;
   if(!t.walk)return;
+  TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);
   P.ox=P.x;P.oy=P.y;P.x=nx;P.y=ny;P.t=0;P.moving=true;P.spd=NB.emit('speed')||.125}
 function edge(d){const E=M.edges&&M.edges[d];if(!E)return;
   if(E.req&&!flag(E.req)){if(!P.bump){P.bump=1;say(E.reqMsg)}return}
@@ -1110,7 +1160,10 @@ function onStep(){
   if(en&&(!en.on||en.on.indexOf(grid[P.y][P.x])>=0)&&Math.random()<en.rate&&!(S.safe>0))startBattle(en.parties[rnd(en.parties.length)],{})}
 function interact(){
   const [dx,dy]=DV[P.dir],tx=P.x+dx,ty=P.y+dy,e=entAt(tx,ty);
-  if(e){if(e.kind==='npc'){e.dir=OPP[P.dir];e.wait=Math.max(e.wait,90);sfx('ok');TALKER=e;if(e.talk)e.talk(e);else if(e.lines)say(typeof e.lines==='function'?e.lines(e):e.lines)}else engage(e);return}
+  if(e){if(e.kind==='npc'){if(!e.fixed)e.dir=OPP[P.dir];e.wait=Math.max(e.wait,90);sfx('ok');TALKER=e;if(e.talk)e.talk(e);else if(e.lines)say(typeof e.lines==='function'?e.lines(e):e.lines)}
+    else if(e.kind==='thing'){if(e.act)e.act(e);else if(e.touch)e.touch(e)}else engage(e);return}
+  const fo=followers().find((f,k)=>{const q=TRAIL[k]||[P.x,P.y];return q[0]===tx&&q[1]===ty});
+  if(fo&&fo.def.talk){sfx('ok');return fo.def.talk()}
   if(!inB(tx,ty))return;const t=tileAt(tx,ty);if(t.act)t.act(tx,ty)}
 function pushBlock(bx,by,dx,dy){
   const tx=bx+dx,ty=by+dy;if(!inB(tx,ty)||entAt(tx,ty))return;const t=grid[ty][tx];
@@ -1126,6 +1179,7 @@ function pullBlock(bx,by){const [dx,dy]=DV[P.dir],px2=P.x-dx,py2=P.y-dy;
   grid[by][bx]=M.floor;grid[P.y][P.x]='B';sfx('drag');buildLayers();
   P.ox=P.x;P.oy=P.y;P.x=px2;P.y=py2;P.t=0;P.moving=true;P.spd=.125;P.pull=1}
 function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y,'c',true);sfx('pick');
+  if(c.run){persist();return c.run()}   // a chest that does its own thing
   let lines;
   if(c.gold){S.gold+=c.gold;lines=[TL('gotGold',c.gold,NB.cfg.currency.m||G(NB.cfg.currency))]}
   else if(c.key){S.keys+=c.key;lines=[TL('key')]}
@@ -1134,7 +1188,17 @@ function openChest(x,y){const c=(M.chests&&M.chests[x+','+y])||{};changeTile(x,y
   else lines=[TL('chestEmpty')];
   persist();say((c.say||[]).concat(lines),c.then)}
 function savePoint(){S.hp=NB.stat.maxHP();for(const q of S.party||[])q.hp=(NB.members[q.id]||{}).max||q.hp;S.save={map:CUR,x:P.x,y:P.y};sfx('heal');persist();if(NB.emit('rest')!==true)say(TL('saved'))}
-function engage(e){startBattle(e.party,{ent:e,boss:!!e.boss})}
+function engage(e){const go=()=>startBattle(e.party,{ent:e,boss:!!(e.boss||e.mini),song:e.song,then:e.then});
+  if(e.pre&&!e.preSeen){e.preSeen=1;return say(e.pre,go)}go()}
+/* ---------- followers: those who walk behind the player, one step each (a dog, a companion) ----------
+   NB.addFollowers({id:{pic|sheet|look|draw(c,px,py,e), talk(), glow:'r,g,b'}}); the ones in S.follow are with the player.
+   They block nothing: the player can turn round and walk through them. */
+NB.followers={};NB.addFollowers=o=>Object.assign(NB.followers,o);
+let TRAIL=[];
+function trailReset(){TRAIL=[];for(let i=0;i<8;i++)TRAIL.push([P.x,P.y])}
+function followers(){if(!S||!M||M.noFollow)return[];const out=[];for(const id of S.follow||[]){const d=NB.followers[id];if(d)out.push({id,def:d})}return out}
+function follow(id){S.follow=S.follow||[];if(S.follow.indexOf(id)<0)S.follow.push(id);persist()}
+function unfollow(id){S.follow=(S.follow||[]).filter(q=>q!==id);persist()}
 
 function stepEnts(){
   for(const e of ents){if(e.gone)continue;
@@ -1168,13 +1232,23 @@ function drawMap(c){
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
   const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});
+  followers().forEach((f,k)=>{const to=TRAIL[k]||[P.x,P.y],fr=TRAIL[k+1]||to,t=P.moving?P.t:1,a=P.moving?fr:to,fx=a[0]+(to[0]-a[0])*t,fy=a[1]+(to[1]-a[1])*t,dx=to[0]-fr[0],dy=to[1]-fr[1];
+    f.def._dir=dx||dy?(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')):(f.def._dir||P.dir);
+    if(!P.moving&&to[0]===P.x&&to[1]===P.y)return;   // still standing on the player's own tile (just arrived): not drawn until there is room
+    list.push({e:Object.assign({},f.def,{kind:'npc',dir:f.def._dir,moving:P.moving&&(dx||dy)}),px:fx*T+ox,py:fy*T+oy,base:fy*T+15.2})});
   for(const p of PROPS){const cvp=p.cv||p.t.prop(p.x,p.y,frame);if(!cvp)continue;
     const pic=cvp.im?cvp:null;if(pic&&!okIm(pic))continue;
     const w=pic?pic.im.naturalWidth*pic.k:cvp.width,h=pic?pic.im.naturalHeight*pic.k:cvp.height;
     const px=p.cv?p.px+ox:p.x*T+ox+8-w/2,py=p.cv?p.py+oy:p.y*T+oy+(p.t.pdy===undefined?16-h+(p.t.drop||0):p.t.pdy);
     if(px>LW||py>LH||px+w<0||py+h<0)continue;list.push({cv:pic?pic.im:cvp,px:Math.round(px*2)/2,py:Math.round(py*2)/2,w,h,base:p.base,smoke:p.smoke,ox,oy})}
   list.sort((a,b)=>a.base-b.base);
-  for(const o of list){if(o.cv){c.drawImage(o.cv,o.px,o.py,o.w,o.h);if(o.smoke)smoke(c,o.smoke[0]+o.ox,o.smoke[1]+o.oy)}else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);else drawActor(c,o.e,o.px,o.py)}
+  for(const o of list){if(o.cv){c.drawImage(o.cv,o.px,o.py,o.w,o.h);if(o.smoke)smoke(c,o.smoke[0]+o.ox,o.smoke[1]+o.oy)}else if(o.e.draw)o.e.draw(c,o.px,o.py,o.e);
+    else{if(o.e.glow){c.save();c.globalCompositeOperation='lighter';const g=c.createRadialGradient(o.px+8,o.py+8,1,o.px+8,o.py+8,14);g.addColorStop(0,'rgba('+o.e.glow+',.18)');g.addColorStop(1,'rgba('+o.e.glow+',0)');c.fillStyle=g;c.fillRect(o.px-6,o.py-6,28,28);c.restore()}
+      drawActor(c,o.e,o.px,o.py)}}
+  /* what people say to themselves: a small bubble over anyone near enough who has one */
+  if(!active)for(const e of ents){if(e.gone||!e.bub||Math.abs(e.x-P.x)+Math.abs(e.y-P.y)>5)continue;const ph=Math.floor((frame+e.hx*37+e.hy*91)/150);if((frame+e.hx*37+e.hy*91)%150>95)continue;
+    const t=e.bub[ph%e.bub.length],fx=(e.moving?e.ox+(e.x-e.ox)*e.t:e.x)*T+ox+8,fy=(e.moving?e.oy+(e.y-e.oy)*e.t:e.y)*T+oy-20;c.font='bold 6px ui-monospace,Menlo,monospace';const w=Math.ceil(c.measureText(t).width)+6;
+    c.fillStyle='#1a1648';c.fillRect(Math.round(fx-w/2)-1,fy-1,w+2,11);c.fillStyle='#f4ecd8';c.fillRect(Math.round(fx-w/2),fy,w,9);c.fillRect(Math.round(fx)-1,fy+9,3,2);c.fillStyle='#1a1648';c.textBaseline='top';c.fillText(t,Math.round(fx-w/2)+3,fy+2)}
   /* the player never disappears behind a tree crown or a roof: drawn once more, faintly, over everything */
   c.globalAlpha=.38;drawActor(c,{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving,ghost:1},P.fx*T+ox,P.fy*T+oy);c.globalAlpha=1;
   drawSky(c,ox,oy);
@@ -1277,7 +1351,7 @@ function battleEnd(){
   if(!B||B.over)return true;
   if(!B.up().length){B.over=true;B.wait(50,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
   if(!B.alive().length){B.over=true;B.settle(20,()=>{
-      let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;gold+=f.def.gold||0}
+      let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;const g=f.def.gold||0;gold+=Array.isArray(g)?g[0]+rnd(g[1]-g[0]+1):g}   // gold: a number, or [least, most]
       S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');for(const m of B.up()){m.pose='win';m.poseT=99999}
       for(const m of B.party)if(m.hp<=0&&!m.hero){m.hp=1}   // a companion who fell gets back up after a win
       for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
@@ -1385,7 +1459,7 @@ function drawFoe(c,f,x,y,flip){
 function battleBackdrop(gy){
   const key='bb'+CUR+LW;if(PCACHE[key])return PCACHE[key];
   for(const k in PCACHE)if(k.indexOf('bb')===0)delete PCACHE[k];
-  applyPal(M);const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
+  applyPal(M);SNOWG=!!M.snow;const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
   const sk=((M.battle||{}).sky||['#3a56a8','#a8c4ec']).map(hexRGB),hill=lerp3(PL.G1,sk[1],.55),hill2=lerp3(PL.G0,sk[1],.35);
   for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){let col;
     if(inside){
@@ -1520,7 +1594,8 @@ function whiteCanvas(cv2){let w=WCV.get(cv2);if(!w){const [a,g]=mk(cv2.width,cv2
 
    A foe (NB.addFoes) may have: fly:1 (blows do not reach it until it is brought down), armor:1 (blows do a third
    until it is broken), boss:1 (does not sleep, lose turns or flee), block:.2 (chance to block a blow),
-   quiz:'pool' (the question that finishes it), and moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.8,tell:[lines]},
+   quiz:'pool' (the question that finishes it), turn(B,foe,done) (its own way of fighting: return true once it has
+   taken its turn and will call done), and moves:[{w:3,kind:'hit'},{w:1,kind:'big',pow:1.8,tell:[lines]},
    {w:1,kind:'heal',n:8},{w:1,kind:'call',who:'id'}].
 
    Special words cost newen: NB.addSpecials({id:{m,es,en,cost:2, heal:8 | all:1.5 | one:3 | twice:1 | run(B,actor,done)}}).
@@ -1633,6 +1708,8 @@ NB.rules('verbs',{
     if(st.down>0)st.down--;
     if(st.stun>0){st.stun--;VB.note(f,'✶','#ffe48a');return B.wait(24,()=>{if(!st.stun)B.tween(f,'oy',0,6,'out');done()})}
     if(st.held&&!f.def.boss){st.held=0;VB.note(f,'■');return B.wait(24,done)}
+    f.n=(f.n||0)+1;   // f.n: how many turns this foe has taken
+    if(f.def.turn&&f.def.turn(B,f,done)===true)return;   // the foe's own way of fighting (it must call done)
     const mv=f.def.moves||[{w:1,kind:'hit'}],tot=mv.reduce((a,m)=>a+(m.w||1),0);let r=Math.random()*tot,m=mv[0];for(const q of mv){if((r-=(q.w||1))<0){m=q;break}}
     if(m.kind==='heal'&&f.hp<f.max*.7){const n=m.n||Math.round(f.max*.15);f.hp=Math.min(f.max,f.hp+n);B.float(f.x,f.y-(f.def.size||28),'+'+n,'#a0f0b8');sfx('heal');return B.wait(30,done)}
     if(m.kind==='call'&&NB.foes[m.who]&&B.alive().length<4){sfx('enc');B.addFoe(m.who);return B.wait(34,done)}
@@ -1662,7 +1739,7 @@ NB.pauseExtra=[];NB.pauseEntry=o=>NB.pauseExtra.push(o);
 function openPause(){
   if(mode!=='map'||active)return;persist();sfx('move');
   const o=[{m:TX('pItems'),v:'items'},{m:TX('pWords'),v:'words',dis:!S.roots.length}];
-  if(NB.quests.length)o.push({m:TX('pQuests'),v:'quests'});
+  if(NB.quests.length||NB.questSources.length)o.push({m:TX('pQuests'),v:'quests'});
   if(bookKeys().length){const b=TL('pBook');o.push({m:b.m||G(b),g:b.m?G(b):'',v:'book'})}
   o.push({m:TX('pStatus'),v:'status'},{m:TX('pSettings'),v:'set'});
   NB.pauseExtra.forEach((e,i)=>o.push({m:e.label(),v:'x'+i}));
@@ -1750,6 +1827,7 @@ NB.text({
  warpAsk:{es:'¿A dónde vas?',en:'Where will you go?',pt:'Aonde você vai?'},warpStay:{es:'Quedarme aquí',en:'Stay here',pt:'Ficar aqui'},
  slotNew:{es:'¿En qué espacio guardas esta partida?',en:'Which slot will this game use?',pt:'Em qual espaço você guarda este jogo?'},slotLoad:{es:'¿Qué partida continúas?',en:'Which game will you continue?',pt:'Qual jogo você continua?'},
  slotEmpty:{es:'(vacío)',en:'(empty)',pt:'(vazio)'},slotOver:{es:'Ese espacio ya tiene una partida. ¿Empezar de nuevo ahí?',en:'That slot already holds a game. Start over there?',pt:'Esse espaço já tem um jogo. Começar de novo ali?'},
+ buildRoot:{es:'Primero la raíz.',en:'First the root.',pt:'Primeiro a raiz.'},buildEnd:{es:'Ahora la terminación.',en:'Now the ending.',pt:'Agora a terminação.'},
  sMusOn:{es:'♪ Música: sí',en:'♪ Music: on',pt:'♪ Música: sim'},sMusOff:{es:'♪ Música: no',en:'♪ Music: off',pt:'♪ Música: não'}
 });
 
@@ -1828,10 +1906,12 @@ NB.on('line',l=>{   // the ÷ button on the dialogue box
    A task is open from its 'from' flag (or from the start) until its 'done' flag; both may be functions.
    The first open task is shown small at the top of the map, and all of them in the pause menu. */
 const qOn=(q,k)=>{const v=q[k];return v===undefined?k==='from':typeof v==='function'?!!v():flag(v)};
-const questList=()=>NB.quests.filter(q=>qOn(q,'from')).map(q=>({q,done:qOn(q,'done')}));
+/* a pack whose tasks are worked out as the story goes gives a function instead: NB.addQuestSource(F=>[{t,done,es,en,at}]) */
+NB.questSources=[];NB.addQuestSource=f=>NB.questSources.push(f);
+const questList=()=>NB.quests.filter(q=>qOn(q,'from')).map(q=>({q,done:qOn(q,'done')})).concat(...NB.questSources.map(f=>(f(S.flags)||[]).map(q=>({q,done:!!q.done}))));
 function openQuests(back){const ls=questList().sort((a,b)=>a.done-b.done).map(({q,done})=>L('',(done?'■ ':'▶ ')+(q.t||''),...NB.cfg.langs.map(l=>(done?(NB.strings.questDone[l]||'')+' ':'')+(q[l]||''))));
   say(ls.length?ls:[TL('questNone')],back)}
-NB.on('mapDraw',c=>{if(!NB.quests.length||active)return;const cur2=questList().find(x=>!x.done);if(!cur2)return;
+NB.on('mapDraw',c=>{if(!(NB.quests.length||NB.questSources.length)||active)return;const cur2=questList().find(x=>!x.done);if(!cur2)return;
   const t='▶ '+(cur2.q.t||G(cur2.q));c.font='bold 7px ui-monospace,Menlo,monospace';const w=Math.ceil(c.measureText(t).width)+10,x=Math.round(LW/2-w/2);
   c.fillStyle='rgba(17,14,48,.78)';c.fillRect(x,3,w,11);c.fillStyle='#e2c27a';c.fillRect(x,3,w,1);c.fillRect(x,13,w,1);c.fillStyle='#ffe9b0';c.textBaseline='top';c.fillText(t,x+5,5);
   /* a small arrow at the edge of the screen toward the task's place, when it is on this map */
@@ -1892,8 +1972,13 @@ $('bMus').onclick=()=>{toggleMute();titleSetup()};
 $('title').addEventListener('pointerdown',()=>{auInit();if(!AU.name&&NB.cfg.titleSong)playSong(NB.cfg.titleSong)});
 function musLabel(){if(mode==='title')$('bMus').textContent=TX(AU.muted?'tMusOff':'tMusOn')}
 
+/* an overlay: something drawn over the whole screen for a while, during which nothing else moves (a fall through time,
+   a flash of memory). NB.overlay({n:frames, draw(c,t,n), skip:true}, then) */
+let OVL=null;
+NB.overlay=(o,done)=>{const prev=active;OVL={o,t:0,done,prev};active={kind:'overlay',a(){if(o.skip&&OVL&&OVL.t>20)OVL.t=o.n},b(){this.a()}}};
 function update(){
   frame++;if(fade>0)fade=Math.max(0,fade-.08);
+  if(OVL){OVL.t++;if(OVL.t>=OVL.o.n){const q=OVL;OVL=null;active=null;if(q.done)q.done()}return}
   if(mode==='map')updateMap();else if(mode==='battle')updateBattle();else if(NB.scenes[mode]&&NB.scenes[mode].update)NB.scenes[mode].update();
   if(mode==='title'&&frame%8===0)document.querySelectorAll('#tHeroes .hero').forEach(b=>b._draw&&b._draw())}
 /* HD: with cfg.hd:2 the frame is drawn at twice the resolution under a 2x transform, so every coordinate stays in
@@ -1909,6 +1994,7 @@ function draw(){
   else if(mode==='battle'&&B){drawBattle(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
   else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
   else{c.fillStyle='#0d0b10';c.fillRect(0,0,LW,LH)}
+  if(OVL)OVL.o.draw(c,OVL.t,OVL.o.n);
   if(fade>0){c.fillStyle='rgba(0,0,0,'+fade.toFixed(2)+')';c.fillRect(0,0,LW,LH)}
   present()}
 let _last=0,_acc=0;const STEP=1000/60;

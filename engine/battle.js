@@ -85,7 +85,7 @@ function battleEnd(){
   if(!B||B.over)return true;
   if(!B.up().length){B.over=true;B.wait(50,()=>{if(B.rules.lost)B.rules.lost(B);const after=()=>{endBattle();if(NB.emit('defeat')!==true)defeat()};say(TL('lose'),after)});return true}
   if(!B.alive().length){B.over=true;B.settle(20,()=>{
-      let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;gold+=f.def.gold||0}
+      let xp=0,gold=0;for(const f of B.foes)if(!f.fled){xp+=f.def.xp||0;const g=f.def.gold||0;gold+=Array.isArray(g)?g[0]+rnd(g[1]-g[0]+1):g}   // gold: a number, or [least, most]
       S.gold+=gold;const up=gainXP(xp);sfx(up?'lvl':'ok');for(const m of B.up()){m.pose='win';m.poseT=99999}
       for(const m of B.party)if(m.hp<=0&&!m.hero){m.hp=1}   // a companion who fell gets back up after a win
       for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
@@ -193,7 +193,7 @@ function drawFoe(c,f,x,y,flip){
 function battleBackdrop(gy){
   const key='bb'+CUR+LW;if(PCACHE[key])return PCACHE[key];
   for(const k in PCACHE)if(k.indexOf('bb')===0)delete PCACHE[k];
-  applyPal(M);const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
+  applyPal(M);SNOWG=!!M.snow;const [cv2,c]=mk(LW,LH),id=c.createImageData(LW,LH),d=id.data,inside=(NB.tiles[M.floor]||{}).g==='f'||M.indoor;
   const sk=((M.battle||{}).sky||['#3a56a8','#a8c4ec']).map(hexRGB),hill=lerp3(PL.G1,sk[1],.55),hill2=lerp3(PL.G0,sk[1],.35);
   for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){let col;
     if(inside){

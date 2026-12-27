@@ -32,7 +32,16 @@ function edgeDist(tx,ty,lx,ly,pred){let d=99;const E=15.5;
   return d}
 const isLand=g=>g!==null&&g!=='w',isWater=g=>g==='w',isGrassy=g=>g==='g'||g==='t',isOpen=g=>g!==null&&g!=='r'&&g!=='x';
 /* grass: a six-step ramp chosen by two layers of noise and dithered; tufts; now and then a flower (the games' ctGrass) */
+let SNOWG=false;
+/* snow where a map says snow:1: a cold white in soft drifts, blue in the hollows, a glint here and there, dry stalks */
+function snowPix(gx,gy){let n=vnoise(gx,gy,40,105)*.7+vnoise(gx,gy,12,106)*.3;n=Math.max(0,Math.min(1,(n-.2)/.6));
+  const ramp=[[176,196,226],[202,216,238],[224,232,246],[240,244,252],[252,253,255]];let col=ditherRamp(ramp,n,gx,gy);
+  const d=vnoise(gx,gy*2.2,26,107);if(d>.56&&d<.6)col=lerp3(col,[150,174,214],.55);                       // the shadowed lip of a drift
+  if(h2(gx,gy,108)<.006)return[255,255,255];
+  if(h2(gx>>3,gy>>3,109)<.05){const lx=gx&7,ly=gy&7;if(lx===3&&ly>2&&ly<7)return[122,104,72];if((lx===2||lx===4)&&ly===3)return[150,130,92]}
+  return col}
 function ctGrass(gx,gy){
+  if(SNOWG)return snowPix(gx,gy);
   let n=vnoise(gx,gy,44,5)*.75+vnoise(gx,gy,14,6)*.25;n=Math.max(0,Math.min(1,(n-.22)/.56));
   const ramp=[lerp3(PL.G0,PL.G1,.35),PL.G1,lerp3(PL.G1,PL.G2,.5),PL.G2,lerp3(PL.G2,PL.G3,.4),lerp3(PL.G2,PL.G3,.7)];
   let col=ditherRamp(ramp,n,gx,gy);
@@ -42,7 +51,7 @@ function ctGrass(gx,gy){
 /* tall grass: blades four pixels high with light tips, thinning out toward its edge */
 function tallGrass(gx,gy,tx,ty,lx,ly){
   const base=ctGrass(gx,gy),de=edgeDist(tx,ty,lx,ly,g=>g!==null&&g!=='t');
-  if(de<1.5+vnoise(gx,gy,6,72)*3)return base;
+  if(SNOWG||de<1.5+vnoise(gx,gy,6,72)*3)return base;
   const row=Math.floor((gy+((gx>>1)%2)*2)/5),v=(gy+((gx>>1)%2)*2)%5,b=h2(gx,row,71);
   if(b<.62){if(v===0)return lerp3(PL.G3,b<.08?PL.FY:[255,255,255],b<.08?.5:.22);if(v<4)return b<.3?PL.G1:lerp3(PL.G0,PL.G1,.3)}
   return lerp3(base,PL.G0,.5)}
@@ -115,7 +124,7 @@ function gpix(gx,gy,f,gov){
   return [0,0,0]}
 /* paint the whole ground once per map; water gets three frames */
 function buildGround(){
-  applyPal(M);const w=M.w*T,h=M.h*T;
+  applyPal(M);SNOWG=!!M.snow;const w=M.w*T,h=M.h*T;
   GT=grid.map(r=>r.map(ch=>{const t=NB.tiles[ch]||{};if(t.g)return t.g;const u=NB.tiles[t.under||M.floor]||{};return u.g||(NB.tiles[M.floor]||{}).g||'g'}));
   /* how far each water tile is from land, in tiles: the depth of lakes and sea */
   WD=GT.map(r=>r.map(g=>g==='w'?99:0));

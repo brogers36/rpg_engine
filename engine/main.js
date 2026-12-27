@@ -33,8 +33,13 @@ $('bMus').onclick=()=>{toggleMute();titleSetup()};
 $('title').addEventListener('pointerdown',()=>{auInit();if(!AU.name&&NB.cfg.titleSong)playSong(NB.cfg.titleSong)});
 function musLabel(){if(mode==='title')$('bMus').textContent=TX(AU.muted?'tMusOff':'tMusOn')}
 
+/* an overlay: something drawn over the whole screen for a while, during which nothing else moves (a fall through time,
+   a flash of memory). NB.overlay({n:frames, draw(c,t,n), skip:true}, then) */
+let OVL=null;
+NB.overlay=(o,done)=>{const prev=active;OVL={o,t:0,done,prev};active={kind:'overlay',a(){if(o.skip&&OVL&&OVL.t>20)OVL.t=o.n},b(){this.a()}}};
 function update(){
   frame++;if(fade>0)fade=Math.max(0,fade-.08);
+  if(OVL){OVL.t++;if(OVL.t>=OVL.o.n){const q=OVL;OVL=null;active=null;if(q.done)q.done()}return}
   if(mode==='map')updateMap();else if(mode==='battle')updateBattle();else if(NB.scenes[mode]&&NB.scenes[mode].update)NB.scenes[mode].update();
   if(mode==='title'&&frame%8===0)document.querySelectorAll('#tHeroes .hero').forEach(b=>b._draw&&b._draw())}
 /* HD: with cfg.hd:2 the frame is drawn at twice the resolution under a 2x transform, so every coordinate stays in
@@ -50,6 +55,7 @@ function draw(){
   else if(mode==='battle'&&B){drawBattle(c);if(NB.cfg.vignette!==false)vignette(c);drawHUD(c)}
   else if(NB.scenes[mode]&&NB.scenes[mode].draw)NB.scenes[mode].draw(c);
   else{c.fillStyle='#0d0b10';c.fillRect(0,0,LW,LH)}
+  if(OVL)OVL.o.draw(c,OVL.t,OVL.o.n);
   if(fade>0){c.fillStyle='rgba(0,0,0,'+fade.toFixed(2)+')';c.fillRect(0,0,LW,LH)}
   present()}
 let _last=0,_acc=0;const STEP=1000/60;

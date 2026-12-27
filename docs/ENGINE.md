@@ -273,6 +273,30 @@ NB.addWarps([ {m:'Lolo',es:'La entrada de la cueva',en:'The cave entrance',to:['
 - **Save slots.** `slots:3` in the game's settings (the default) lets the player keep three games; `slots:1` keeps the single save.
 - **The game's own words.** The shop, warp and book texts are engine texts, so a pack can say them in the game's language: `NB.text({shopYes:{m:'Ngillayafiñ',es:'Lo voy a comprar',en:'I will buy it'}})`. A pack can also count in its language with `numWord:n=>...` in the game's settings.
 
+## 7b. Teaching, followers, things, overlays (0.7.0)
+
+```js
+// choose the word that fits: a wrong choice gets its own explanation and the question comes back
+pickWord({m:'___ tañi pu püñeñ.',es:'...',en:'...'}, [['Ülkantupe','que canten','let them sing'],['Ülkantuan','cantaré','I will sing']],
+         'Ülkantupe', {Ülkantuan:['-an es «yo»...','-an is "I"...'], _:['Piénsalo otra vez.','Think again.']}, word=>{...});
+// build the word: first the root, then the ending; `why` explains a wrong whole word, or a wrong root, or anything else (_)
+buildWord({m:'___!',es:'...',en:'...'}, [['ülkantu','cantar','sing'],...], [['aiñ','todos nosotros','all of us'],...], 'ülkantuaiñ', why, word=>{...});
+// a few typed letters (a name); the default comes back when it is left empty
+askText({es:'¿Cómo le vas a decir?',en:'What will you call him?'}, 'Kallfütrewa', name=>{...}, 14);
+
+// followers walk behind the player, one step each; they block nothing and can be spoken to
+NB.addFollowers({ kallfutrewa:{pic:'kallfutrewa',cycle:1,glow:'90,170,255',talk(){...}} });
+follow('kallfutrewa');   unfollow('kallfutrewa');     // kept in the save (S.follow); a map with noFollow:1 leaves them out
+
+// something drawn over the whole screen while everything else waits (a fall through time)
+NB.overlay({n:300, skip:true, draw(c,t,n){...}}, then);
+
+// tasks worked out as the story goes
+NB.addQuestSource(F => [{t:'Papay', done:F.nm_c1_papay, es:'...', en:'...'}]);
+```
+
+On a map: `things:[{x,y,draw(c,px,py,e),touch(e),act(e),solid:false}]` for anything with its own drawing (a ring of light); people may have `bub:['...']` (a small bubble over their head when the player is near), `touch(e)`, `fixed:1` (they do not turn to the player) and `cycle:1` (their frames are a full cycle, played in order); `snow:1` paints the grass as snow; `filter:'css filter'` puts a colour cast over the screen on that map; a ruka tile (`R`) listed in `doors` is its way in; a chest may be `{run(){...}}`; a foe on the map may have `pre:[lines]` (said before the fight), `then()` (after it is won), `song`, `mini:1` and `flag:'name'` (beaten for good under that flag). A foe's definition may have `turn(B,foe,done)`: its own way of fighting, tried before its listed moves (return `true` once it has taken the turn and will call `done`; `foe.n` counts its turns), and `gold:[least,most]`. A person's picture set may have `stand<dir>_<n>` frames for standing still.
+
 ## 8. State, flags, hooks
 
 `S` is the saved game (plain JSON): `hp, lvl, xp, gold, keys, items, roots, flags, gloss, map, x, y, save`. Use `flag('k')`, `setFlag('k')`, `giveItem('id',n)`, `persist()`. Replace stat rules with `NB.stat.maxHP=()=>...` (also `atk`, `def`, `xpNeed`, `levelUp`).

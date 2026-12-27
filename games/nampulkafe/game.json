@@ -1,0 +1,16 @@
+{
+  "id": "nampulkafe",
+  "title": "Ñampulkafe · Nodnarb",
+  "short": "Ñampulkafe",
+  "lang": "es",
+  "files": [
+    "game.js",
+    "compat.js",
+    "story.js",
+    "maps.js",
+    "port.js",
+    "foes.js",
+    "songs.js"
+  ],
+  "search": "Ñampulkafe, a retro top-down role-playing game for learning Mapudungun, running on the Nodnarb 2D engine: the prologue on the road of the years and the first chapter, a Pewenche lof in the snow. You walk with the spirit dog Kallfütrewa, talk to the people of the lof, build Mapudungun verb forms from a root and an ending, and win turn-based battles by speaking commands."
+}

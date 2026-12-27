@@ -59,5 +59,6 @@ NB.text({
  warpAsk:{es:'¿A dónde vas?',en:'Where will you go?',pt:'Aonde você vai?'},warpStay:{es:'Quedarme aquí',en:'Stay here',pt:'Ficar aqui'},
  slotNew:{es:'¿En qué espacio guardas esta partida?',en:'Which slot will this game use?',pt:'Em qual espaço você guarda este jogo?'},slotLoad:{es:'¿Qué partida continúas?',en:'Which game will you continue?',pt:'Qual jogo você continua?'},
  slotEmpty:{es:'(vacío)',en:'(empty)',pt:'(vazio)'},slotOver:{es:'Ese espacio ya tiene una partida. ¿Empezar de nuevo ahí?',en:'That slot already holds a game. Start over there?',pt:'Esse espaço já tem um jogo. Começar de novo ali?'},
+ buildRoot:{es:'Primero la raíz.',en:'First the root.',pt:'Primeiro a raiz.'},buildEnd:{es:'Ahora la terminación.',en:'Now the ending.',pt:'Agora a terminação.'},
  sMusOn:{es:'♪ Música: sí',en:'♪ Music: on',pt:'♪ Música: sim'},sMusOff:{es:'♪ Música: no',en:'♪ Music: off',pt:'♪ Música: não'}
 });

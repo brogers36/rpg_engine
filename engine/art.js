@@ -15,7 +15,8 @@ NB.art={imgs:{},sheets:{},
    The games keep their drawn art as loose frames, not sheets. A pack does the same: it drops files into art/ and
    the engine finds them by name, with nothing to register.
      art/people/<id>/<dir>_<n>.png     a person's frames: dir is down, up, left (right is left mirrored unless given),
-                                       battle (the battle pose). Used by pic:'<id>' on a hero or a person.
+                                       battle (the battle pose), stand<dir> (standing still, if not step 0).
+                                       Used by pic:'<id>' on a hero or a person.
      art/foes/<id>/battle_<n>.png      a foe's battle frames (one is enough); <dir>_<n> for walking on the map
      art/land/<key>.png                things on the land: tree_<style>_<0-2>, rock_<0-1>, ruka_<w>x<h>, bush_<n>;
                                        <key>@<variant> is used on maps with variant:'<variant>' (a season, an era)
@@ -33,7 +34,11 @@ NB.art.set=function(kind,id){const key=kind+'/'+id;if(key in this.sets)return th
   return this.sets[key]=any?out:null};
 const okIm=f=>f&&f.im.complete&&f.im.naturalWidth>0;
 /* one frame of a set for a direction and a step; right falls back to left mirrored */
-function setFrame(set,dir,step){let d=dir||'down',flip=false;if(!set[d]){if(d==='right'&&set.left){d='left';flip=true}else if(d==='left'&&set.right){d='right';flip=true}else d=set.down?'down':null}
+function setFrame(set,dir,step,still,cycle){let d=dir||'down',flip=false;
+  if(still){const a='stand'+d,b=d==='right'?'standleft':d==='left'?'standright':null;   // stand<dir>_<n>: the frame for standing still, if it is not the first step
+    if(set[a]&&okIm(set[a][0]))return{f:set[a][0],flip:false};if(b&&set[b]&&okIm(set[b][0]))return{f:set[b][0],flip:true}}
+  if(cycle&&set[d]&&set[d].length){const f=set[d][step%set[d].length];if(okIm(f))return{f,flip:false}}
+  if(cycle&&d==='right'&&set.left){const f=set.left[step%set.left.length];if(okIm(f))return{f,flip:true}}if(!set[d]){if(d==='right'&&set.left){d='left';flip=true}else if(d==='left'&&set.right){d='right';flip=true}else d=set.down?'down':null}
   if(!d)return null;const fr=set[d],n=fr.length,i=n>=4?[0,1,0,3][step%4]:step%n,f=fr[i]||fr[0];return okIm(f)?{f,flip}:null}
 function drawFrame(c,f,flip,cx,by,k2){const k=f.k*(k2||1),w=f.im.naturalWidth*k,h=f.im.naturalHeight*k,X=Math.round((cx-w/2)*2)/2,Y=Math.round((by-h)*2)/2;
   if(flip){c.save();c.translate(X+w,Y);c.scale(-1,1);c.drawImage(f.im,0,0,w,h);c.restore()}else c.drawImage(f.im,X,Y,w,h);return h}
@@ -44,7 +49,7 @@ function whiteOf(im){let cv2=WHITE.get(im);if(!cv2){const [a,g]=mk(im.naturalWid
 function drawActor(c,e,px,py){
   const step=e.moving?Math.floor(frame/8):0;px=Math.round(px);py=Math.round(py);
   const set=e.pic&&NB.art.set(e.kind==='foe'?'foes':'people',e.pic);
-  if(set){const q=setFrame(set,e.dir,step);
+  if(set){const q=setFrame(set,e.dir,step,!e.moving,e.cycle);   // cycle:1 on a person: its frames are a full cycle, played in order
     if(q){if(!e.ghost)ell(c,px+8.5,py+15.5,8,2.6,'rgba(0,10,20,.32)');drawFrame(c,q.f,q.flip,px+8,py+16);return}
     if(set.battle&&okIm(set.battle[0])){   // a foe with only its battle picture: shown small on the map, as the games do
       const f=set.battle[Math.floor(frame/16)%set.battle.length]||set.battle[0],hgt=e.boss?30:22,d=NB.foes[e.party&&e.party[0]]||{};

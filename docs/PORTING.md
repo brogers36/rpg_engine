@@ -19,7 +19,7 @@ Counts are from each repository's `src/` at its current `main`, with lines of em
 - The sequels carry the first game's content: `scripts.js` has 1,915 code lines and `maps.js` 671 in both Kuyfi Mapu and Ñampulkafe, almost all of it Kewün Newen's.
 - Ñampulkafe's build joins 213 files in a fixed order. Many later files change earlier ones by wrapping their functions (for example `kuytouch.js` wraps `buildLayers` and `gpix`), so the order is load-bearing and nothing can be taken out alone.
 
-## What Nodnarb 0.6.0 has
+## What Nodnarb 0.7.0 has
 
 Engine: 1887 lines of JavaScript in 22 files, plus the page shell. Taken from the games with the game content removed:
 
@@ -71,13 +71,34 @@ Engine: 1887 lines of JavaScript in 22 files, plus the page shell. Taken from th
 
 New in the engine (not in the games): the pack registry, hooks in place of function wrapping, battle rule sets, a fixed 60-steps-a-second clock (the games step once per screen refresh, so they run faster on 120 Hz screens), a build that checks the code parses and every named picture exists, and an automated playthrough.
 
+## The first port: Ñampulkafe's prologue and chapter 1 (0.7.0, 27 December 2026)
+
+`games/nampulkafe/` is the first piece of a real game running on Nodnarb. It is a master copy only (`python3 tools/build.py games/nampulkafe --master`); the game's own repository was read, never written to, and its live build is unchanged. It was taken from `brogers36/nampulkafe` at commit `068464d`.
+
+**What is in it.** The opening (the fall through the years, the torn oaths), the road of the years with its five rings, meeting and naming Kallfütrewa, the dog walking behind the hero and pointing the way, the first ring, and chapter 1 above ground: Pire winkul, Pire lof with its eight people, the three rukas, Kura lelfün. All dialogue, the three words the player builds (ülkantuan, ülkantuaiñ, ülkantukeiñ) with every explanation of a wrong answer, the task list, the chests, the ring back to the hub, the music of the chapter, and the four ordinary wekufü with what each does in its turn.
+
+**How it was carried.** Nodnarb kept the games' text helpers (`say`, `choose`, `L`, `N`, `S.flags`, `persist`), so the story did not have to be rewritten. A script copied the story functions, the map definitions and the music out of the game's source character for character (story.js 240 lines, maps.js 133, songs.js 58); no line of Mapudungun was typed again. `compat.js` (62 lines) says what the games' own names are on Nodnarb (`kyMap`, `kyAsk3`, `nmBuild`, `kfOverlay`, `kyTimeTravel`, `MAPS`, `maxHP`), and lists the three places where a copied line had to change. `port.js` (10 lines) does with map data and hooks what the game does by wrapping `interact`, `tryMove`, `drawMainMarks` and `loadMap`. `foes.js` (34 lines) and `game.js` (73 lines) are written for Nodnarb, with their words and numbers taken from the game. The pack has 274 pictures, brought by `tools/import_art.py`.
+
+**What the port needed from the engine** (all general, now documented in `docs/ENGINE.md` section 7b): word building and word choice with explanations, typed names, followers, things with their own drawing, speech bubbles, overlays, snow ground and season variants of land art, a colour cast per map, ruka doors, chests that run code, lines before a map fight, a foe's own turn, tasks from a function.
+
+**What is different from the game, or missing.** These are known and deliberate, and each is a line of future work:
+
+- The cave (Pire lolo's two floors, the two minibosses, the oath as boss, the stone door) is not carried over; the cave mouth says so. It needs the games' dungeon floors (`kcBuild`). Because of that the chapter cannot be finished here: the ending in Pewenray's ruka is copied but cannot be reached.
+- Battles run on Nodnarb's verb rules, not on Kuyfi Mapu's battle (Trawün, Wewpin, Kimün, the weather words). The four wekufü keep their health, strength, rewards and the words of their moves, but a blow's size follows the engine's rule, and their habits (`KY_HABIT`) are not in. `tripa-` does nothing, because fog is not in the engine. The hero's special words are a stand-in (Lawentun only).
+- The two tunnels through the years are simpler drawings than the game's; the kuku's four beats during the fall are not shown.
+- Not drawn: fog on the road of the years, seated people, people at work (weaving, chopping wood), the foes' own walking frames (they show their battle picture small, as the engine does for any foe), the cold tint of the snow years, the ring pictures (the rings are the game's own drawn-by-code fallback).
+- Naming the dog has no list of suggested names.
+- Level scaling by region, play statistics (`track`), hints on or off, and the hero's hard mode are not in.
+
+**How it is checked.** `python3 tools/test_port.py` plays it in headless Chrome: 63 checks, from the title to a saved game back on the road of the years.
+
 ## What it does not have yet
 
 Each of these exists in one or more of the games and has to be lifted, generalized and tested before that game can run on Nodnarb:
 
-1. Parts of the drawn-art pipeline: seated people, enemies' walking frames on the map (`walkdata.js`), animals (`animdata.js`, `kuyanimdata.js`), cutscene bodies and busts, 2x ground, and the special ground kinds (snow, lava, city).
+1. Parts of the drawn-art pipeline: seated people, enemies' walking frames on the map (`walkdata.js`), cutscene bodies and busts, 2x ground, and the special ground kinds other than snow (lava, city). Animals with their own frames came in 0.7.0 (`--anim`, `--nmdog`).
 2. Boss stages (several forms, seals, barriers), each game's scripted boss defeats, the battle tutorial, level scaling by region, and the play statistics the games keep (`track`).
-3. Companions walking behind the hero on the map, summoned animals, Kuyfi Mapu's joint words, Petu Mongeleiñ's own rule set.
+3. Summoned animals, Kuyfi Mapu's joint words, Petu Mongeleiñ's own rule set.
 4. Cutscenes and films, the opening, end credits.
 5. Ambience sounds (waves, rain, wind).
 6. The atlas, the arena, the nemülwe and trawün rukas, special gear effects (the trutruka's stun, the lafkenkura's recovery).
@@ -93,7 +114,7 @@ Items 9 and most of 4 are game content and should stay in their packs; the engin
 2. **Graphics layer:** done through 0.3.0 for the map and for still battle art. Battle animation came in 0.4.0. Left: seated people, animals, enemies walking on the map, 2x ground.
 3. **Battle layer:** done in general form through 0.6.0 (animation, the verb rules, companions, the boss question). What is left is each game's own special cases, which are best lifted while porting that game.
 4. **Systems:** shops, gear, book, breakdown, tasks, warps and slots are in (0.5.0). Left: update banner, APK and desktop wrappers.
-5. **Move Ñampulkafe onto Nodnarb**, chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.
+5. **Move Ñampulkafe onto Nodnarb** (started in 0.7.0: the prologue and chapter 1 above ground; next the dungeon floors and the cave, which finish chapter 1), chapter by chapter, behind a master copy, keeping the current build live until the Nodnarb build passes a full playthrough. Remove the Kewün Newen content it still carries as part of the move.
 6. **Kuyfi Mapu**, which shares 95% of its code with Ñampulkafe.
 7. **Kewün Newen** only after its release, since it is in beta testing and a port risks regressions that testers would hit.
 8. **Petu Mongeleiñ** last; with its own rule set it may share only the lower layers.
