@@ -87,6 +87,8 @@ function edge(d){const E=M.edges&&M.edges[d];if(!E)return;
 function onStep(){
   P.bump=0;if(NB.emit('step',P.x,P.y)===true)return;
   const t=tileAt(P.x,P.y);if(t.step){t.step(P.x,P.y);if(active||mode!=='map')return}
+  if(t.slide){const [dx,dy]=DV[P.dir],nx=P.x+dx,ny=P.y+dy;   // ice: the step goes on, faster, until something is in the way
+    if(inB(nx,ny)&&walkable(nx,ny)&&!entAt(nx,ny)){TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);P.ox=P.x;P.oy=P.y;P.x=nx;P.y=ny;P.t=0;P.moving=true;P.spd=.3;return}}
   const en=M.encounters;
   if(en&&(!en.on||en.on.indexOf(grid[P.y][P.x])>=0)&&Math.random()<en.rate&&!(S.safe>0))startBattle(en.parties[rnd(en.parties.length)],{})}
 function interact(){
@@ -143,7 +145,7 @@ function stepEnts(){
     else if(e.wander){d=['up','down','left','right'][rnd(4)];e.wait=30+rnd(90)}
     else continue;
     nx=e.x+DV[d][0];ny=e.y+DV[d][1];e.dir=d;
-    if(!inB(nx,ny)||!walkable(nx,ny)||entAt(nx,ny,e)||(e.wander&&(Math.abs(nx-e.hx)>e.wander||Math.abs(ny-e.hy)>e.wander))){if(e.path)e.wait=20;continue}
+    if(!inB(nx,ny)||!walkable(nx,ny)||tileAt(nx,ny).keepOff||entAt(nx,ny,e)||(e.wander&&(Math.abs(nx-e.hx)>e.wander||Math.abs(ny-e.hy)>e.wander))){if(e.path)e.wait=20;continue}
     if(nx===P.x&&ny===P.y){if(e.kind==='foe')engage(e);else e.wait=20;continue}
     e.ox=e.x;e.oy=e.y;e.x=nx;e.y=ny;e.t=0;e.moving=true}}
 function updateMap(){

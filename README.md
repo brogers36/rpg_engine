@@ -2,9 +2,9 @@
 
 Nodnarb is a small 2D engine for top-down RPGs that run in a browser, as an installable web app, with or without a connection. It is drawn from the engine that grew inside four games: *Kewün Newen*, *Kuyfi Mapu*, *Ñampulkafe* and *Petu Mongeleiñ*. Its purpose is to be the one shared base for future games, so that a fix or a feature is written once.
 
-**Version 0.7.0 (27 December 2026).** The core every game needs; the games' own base art (per-pixel ground, classic figures, trees, rocks, rukas); and now their drawn art too: people, foes, land objects and battle backdrops are found by file name in a pack's `art/` folder, at twice the detail where the art has it, with day and night, weather, firelight and smoke over the map. Battles are animated: the spoken word flies to the foes, drawn effects play as it lands, foes rush in to strike, and a beaten foe leaves, fades or breaks into pieces. Around them are the systems of a full game: shops and gear, the book, word breakdown (÷), tasks with a guide, warp points, and three save slots. The trilogy's battle rules are in as data: who is spoken to, the ending that agrees, the negative, fliers and armour, special words paid with newen, companions who speak in their turn, and the question that finishes a boss. `tools/import_art.py` brings a game's existing art into a pack. Proven by a small demo game and an automated playthrough (83 checks).
+**Version 0.8.0 (27 December 2026).** The core every game needs; the games' own base art (per-pixel ground, classic figures, trees, rocks, rukas); and now their drawn art too: people, foes, land objects and battle backdrops are found by file name in a pack's `art/` folder, at twice the detail where the art has it, with day and night, weather, firelight and smoke over the map. Battles are animated: the spoken word flies to the foes, drawn effects play as it lands, foes rush in to strike, and a beaten foe leaves, fades or breaks into pieces. Around them are the systems of a full game: shops and gear, the book, word breakdown (÷), tasks with a guide, warp points, and three save slots. The trilogy's battle rules are in as data: who is spoken to, the ending that agrees, the negative, fliers and armour, special words paid with newen, companions who speak in their turn, and the question that finishes a boss. `tools/import_art.py` brings a game's existing art into a pack. Proven by a small demo game and an automated playthrough (83 checks).
 
-The first piece of a real game now runs on it: `games/nampulkafe/` holds Ñampulkafe's prologue and its first chapter above ground, copied from the game's source by a script and built as a master copy only (the game itself is untouched).
+The first piece of a real game now runs on it: `games/nampulkafe/` holds Ñampulkafe's prologue and its whole first chapter, cave and oath included, copied from the game's source by a script (`tools/port_nampulkafe.py`) and built as a master copy only (the game itself is untouched).
 
 It does not yet do everything the four games do; `docs/PORTING.md` lists what is in, what is not, and the order of work.
 
@@ -19,7 +19,8 @@ python3 tools/build.py games/demo --out www     # builds the demo into www/
 python3 tools/build.py games/demo --master      # testing copy: jump to any map
 python3 tools/test.py                           # plays the demo start to finish in headless Chrome (83 checks)
 python3 tools/build.py games/nampulkafe --master   # the Ñampulkafe port (prologue and chapter 1), testing copy
-python3 tools/test_port.py                      # plays the port in headless Chrome (63 checks)
+python3 tools/port_nampulkafe.py <nampulkafe>/src  # copies the port's story, maps, floors and music out of the game again
+python3 tools/test_port.py                      # plays the port in headless Chrome (97 checks)
 python3 tools/import_art.py <game>/src games/mygame --people millaray --foes kolokolo --land tree_lafken --bg k_cave --vfx amutu
 ```
 
@@ -57,7 +58,7 @@ tools/build.py     builds a game folder into a player version, a one-page copy, 
 tools/test.py      automated playthrough of the demo
 tools/import_art.py  copies a game's drawn art (people, foes, land, backdrops) into a pack's art/ folders
 games/demo/        the demo pack: game.json, game.js, maps.js, songs.js, art/
-games/nampulkafe/  the first port: Ñampulkafe's prologue and chapter 1 above ground (master copy only; see docs/PORTING.md)
+games/nampulkafe/  the first port: Ñampulkafe's prologue and chapter 1 (master copy only; see docs/PORTING.md)
 docs/ENGINE.md     how to write a game pack (the engine's API)
 docs/PORTING.md    what was measured in the four games, what is and is not ported, and the plan
 www/               the built demo

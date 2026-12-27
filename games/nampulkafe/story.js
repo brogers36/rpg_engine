@@ -67,7 +67,7 @@ function nmDrawRing(c,X,Y,i){const st=nmRingState(i),t=frame/18+i,pulse=.5+.5*Ma
   c.restore();c.fillStyle='rgba('+col+','+(.12+.08*pulse).toFixed(2)+')';c.beginPath();c.ellipse(X,Y,5,8,0,0,Math.PI*2);c.fill()}
 function nmDogTalk(){const g=guideTarget(),en=S.gloss==='en';
   if(!g)return say([DOGN('Kallfütrewa se echa a tus pies y cierra los ojos. Por ahora no huele nada.','Kallfütrewa lies down at your feet and closes his eyes. For now he smells nothing.')]);
-  const here=g.map===CUR,mp=MAPS[g.map],nm=mp&&mp.name&&mp.name.m||g.q;
+  const here=g.map===CUR,mp=MAPS[g.map],nm=mp&&mp.name||g.q;
   say([DOGN(here?'Kallfütrewa levanta el hocico y da una vuelta en el sitio: es aquí, cerca. '+g.es:'Kallfütrewa olfatea el aire y mira hacia '+nm+'. '+g.es,
     here?'Kallfütrewa lifts his nose and turns on the spot: it is here, close by. '+g.en:'Kallfütrewa sniffs the air and looks toward '+nm+'. '+g.en)])}
 function nmGainHalf(O,h,then){const F=S.flags;F['nm_h_'+O.k+'_'+h]=1;persist();sfx('lvl');

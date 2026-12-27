@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='fb70028-202612271122';</script>
+<script>window.NB_BUILD='18ad109-202612271553';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.7.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.8.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -999,6 +999,9 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('L',{walk:false,prop:()=>obj('lock',16,22,c=>{R(c,1,1,14,20,'#6a4418');R(c,1,1,14,1,'#9a6a2c');for(let i=0;i<3;i++)R(c,5+i*4,2,1,19,'#4a2c10');
       R(c,1,6,14,2,'#3a3a44');R(c,1,15,14,2,'#3a3a44');R(c,6,9,4,5,'#e2c27a');R(c,7,10,2,2,'#1a1410');R(c,7,12,1,1,'#1a1410')},'#1a0e04'),pdy:-6,
     bump(x,y){if(S.keys>0){S.keys--;changeTile(x,y,M.floor,true);sfx('door');persist();say(TL('unlock'))}else if(!P.bump){P.bump=1;sfx('bad');say(TL('locked'))}return true}});
+  /* ice: a step onto it keeps going until something stops the player (slide); those who wander keep off it (keepOff) */
+  NB.tile('i',{walk:true,slide:1,keepOff:1,paint(c,px,py,x,y){R(c,px,py,16,16,'#8fc4e8');R(c,px,py,16,1,'#d8f0ff');R(c,px,py,1,16,'#c0e4fa');R(c,px,py+15,16,1,'#6aa4d0');R(c,px+15,py,1,16,'#74acd6');
+      const v=Math.floor(h2(x||0,y||0,77)*5);R(c,px+3+v,py+4,4,1,'#eaf8ff');R(c,px+4+v,py+5,2,1,'#eaf8ff');R(c,px+9-v,py+10,3,1,'#b4dcf6');if(v===2)R(c,px+6,py+12,1,2,'#6aa4d0')}});
   NB.tile('S',{walk:true,paint(c,px,py){R(c,px,py,16,16,'#0a0a0e');for(let i=0;i<4;i++){R(c,px+1+i,py+2+i*3.5,14-i*2,3,rgb(lerp3(PL.C3,PL.C0,i/3.5)));R(c,px+1+i,py+2+i*3.5,14-i*2,1,rgb(lerp3([255,255,255],PL.C2,.5+i*.14)))}},
     step(x,y){const s=M.stairs&&M.stairs[x+','+y];if(!s)return;if(s.req&&!flag(s.req)){say(s.reqMsg);return}sfx('door');loadMap(s.to,s.x,s.y,s.dir)}});
   NB.tile('k',{walk:true,paint(c,px,py){shadow(c,px,py,4,1.6);c.drawImage(obj('key',10,14,c2=>{R(c2,2,1,5,5,'#e2c27a');R(c2,3,2,3,3,'#00000000');c2.clearRect(4,2,1,3);c2.clearRect(3,3,3,1);R(c2,4,6,2,7,'#e2c27a');R(c2,6,9,2,1,'#e2c27a');R(c2,6,11,2,1,'#e2c27a');R(c2,2,1,1,5,'#fff0b0');R(c2,4,6,1,7,'#fff0b0')},'#3a2a08'),px+3,py)},
@@ -1156,6 +1159,8 @@ function edge(d){const E=M.edges&&M.edges[d];if(!E)return;
 function onStep(){
   P.bump=0;if(NB.emit('step',P.x,P.y)===true)return;
   const t=tileAt(P.x,P.y);if(t.step){t.step(P.x,P.y);if(active||mode!=='map')return}
+  if(t.slide){const [dx,dy]=DV[P.dir],nx=P.x+dx,ny=P.y+dy;   // ice: the step goes on, faster, until something is in the way
+    if(inB(nx,ny)&&walkable(nx,ny)&&!entAt(nx,ny)){TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);P.ox=P.x;P.oy=P.y;P.x=nx;P.y=ny;P.t=0;P.moving=true;P.spd=.3;return}}
   const en=M.encounters;
   if(en&&(!en.on||en.on.indexOf(grid[P.y][P.x])>=0)&&Math.random()<en.rate&&!(S.safe>0))startBattle(en.parties[rnd(en.parties.length)],{})}
 function interact(){
@@ -1212,7 +1217,7 @@ function stepEnts(){
     else if(e.wander){d=['up','down','left','right'][rnd(4)];e.wait=30+rnd(90)}
     else continue;
     nx=e.x+DV[d][0];ny=e.y+DV[d][1];e.dir=d;
-    if(!inB(nx,ny)||!walkable(nx,ny)||entAt(nx,ny,e)||(e.wander&&(Math.abs(nx-e.hx)>e.wander||Math.abs(ny-e.hy)>e.wander))){if(e.path)e.wait=20;continue}
+    if(!inB(nx,ny)||!walkable(nx,ny)||tileAt(nx,ny).keepOff||entAt(nx,ny,e)||(e.wander&&(Math.abs(nx-e.hx)>e.wander||Math.abs(ny-e.hy)>e.wander))){if(e.path)e.wait=20;continue}
     if(nx===P.x&&ny===P.y){if(e.kind==='foe')engage(e);else e.wait=20;continue}
     e.ox=e.x;e.oy=e.y;e.x=nx;e.y=ny;e.t=0;e.moving=true}}
 function updateMap(){
@@ -1357,7 +1362,7 @@ function battleEnd(){
       for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
       const lines=[TL('win',xp,gold,NB.cfg.currency.m||G(NB.cfg.currency))];if(up)lines.push(TL('lvl',S.lvl));
       if(B.rules.won){const more=B.rules.won(B);if(more)lines.push(...more)}
-      B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
+      B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss||e.mini||e.flag)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
   return false}
 function runAway(){B.over=true;sfx('door');for(const m of B.party){m.flip=true;B.tween(m,'ox',LW,26,'in')}B.wait(28,()=>say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120}))}
 function endBattle(){const s=B.prevSong;B=null;mode='map';fade=1;$('mbtn').style.display='block';menu.style.display='none';if(M&&M.song)playSong(M.song);else if(s)playSong(s)}

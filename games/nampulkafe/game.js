@@ -1,13 +1,15 @@
 /* ============================================================
    Ñampulkafe on Nodnarb · the game pack (a port in progress, master copy only)
-   The prologue (the road of the years, Kallfütrewa) and chapter 1 above ground (Pire winkul, Pire lof, its three
-   rukas, Kura lelfün), carried from the game brogers36/nampulkafe onto the engine. The game itself is not touched.
+   The prologue (the road of the years, Kallfütrewa) and chapter 1 (Pire winkul, Pire lof, its three rukas, Kura
+   lelfün, Pire lolo and the oath), carried from the game brogers36/nampulkafe onto the engine. The game itself is not touched.
    What is here and what is not: docs/PORTING.md. Files:
      game.js    this file: settings, the roots, items
      compat.js  the games' own names (kyMap, kyAsk3, nmBuild, kfOverlay...) written on top of Nodnarb, so that the
                 story and the maps could be copied as they are
-     story.js, maps.js, songs.js   copied from the game's source by a script, character for character
-     foes.js    the four wekufü of the chapter above ground, with what each does in its turn
+     story.js, caves.js, maps.js, foedata.js, songs.js   copied from the game's source by tools/port_nampulkafe.py,
+                character for character
+     foes.js    the wekufü of the chapter, with what each does in its turn
+     port.js    the maps turned into Nodnarb maps; rings, cave tiles and hooks
    ============================================================ */
 NB.game({
   id:'nampulkafe',title:'Ñampulkafe',langs:['es','en'],
@@ -69,5 +71,8 @@ NB.stat.maxHP=()=>S.baseMax+Math.floor((S.piwke||0)/4)*4;
 NB.addPalettes({
   pewenche:{G0:'#1e3a2a',G1:'#2e5a3e',G2:'#4a7a54',G3:'#7aa880',GY:'#5a8a62',GL:'#9ac0a0',GM:'#6a9a72',S0:'#8a98b0',S1:'#c4d0e2',S2:'#e6edf6',S3:'#ffffff',D1:'#7a6a5a',D2:'#948472',D3:'#b0a08c',FR:'#f0f0ff',FY:'#ffe0a0',FW:'#ffffff'},
   ash:{G0:'#2a2a24',G1:'#4a4a3a',G2:'#62624e',G3:'#8a8a70',GY:'#6a6a54',GL:'#9a9a80',GM:'#7a7a62',S0:'#3a3434',S1:'#5a5252',S2:'#6e6464',S3:'#8a8080',D1:'#4a3a32',D2:'#5a4a40',D3:'#74645a',FR:'#f86018',FY:'#ffb040',FW:'#d0c0b0'},
-  rukain:{C0:'#1a0e06',C1:'#38220e',C2:'#54381c',C3:'#74542e',CD:'#2a180a'}
+  rukain:{C0:'#1a0e06',C1:'#38220e',C2:'#54381c',C3:'#74542e',CD:'#2a180a'},
+  /* Pire lolo: the game paints this cave with its own drawn rock and floor (skin 'pire', the ice cave's). Those are not
+     carried over; this palette gives the engine's cave the same cold, from the three blues of the game's icicles */
+  nmcave:{C0:'#0e1a2a',C1:'#1c3046',C2:'#2a4660',C3:'#3e6484',CD:'#16283a',S0:'#16283c',S1:'#2c4a68',S2:'#4a78a0',S3:'#8fc4e8'}
 });

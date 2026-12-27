@@ -111,7 +111,90 @@ with sync_playwright() as pw:
     talk('n1_papay');t=clear();ok('the papay opens the way north',ev('S.flags.nm_c1_papay')==1 and 'Pire lolo' in t)
     names=ev('questList().filter(x=>!x.done).map(x=>x.q.t)');ok('the open task is now the snow cave','Pire lolo' in names,names)
     ev('loadMap("n1_lof",16,2);NB.tick(5)');go('up',3);ok('north of the lof is the field of stones',ev('CUR')=='n1_kura' and pos()==(16,11),[ev('CUR'),pos()]);ev('NB.tick(40)');shot('12_kura')
-    ev('loadMap("n1_kura",15,4);NB.tick(5)');nofoes();go('up',2);t=clear();ok('the cave mouth says it is not carried over yet','todavía no está pasada' in t or 'not been carried over' in t,t[:80])
+    # ---------------- the cave
+    def win(mark=None):
+        """fight on with amutu- until the fight is over (or a line with `mark` is on screen), answering the oath's question"""
+        seen=''
+        for _ in range(500):
+            if ev('mode')!='battle':break
+            k=kind()
+            if k=='say':
+                seen+=text()
+                if mark and mark in text():break
+                pg.wait_for_timeout(30);A()
+            elif k=='menu':
+                o=ev("[...document.querySelectorAll('#menu .opt:not(:disabled) .om')].map(e=>e.textContent)");pr=pg.inner_text('#menu .p')
+                if any(x.startswith('Ülkantu') for x in o):menu_click('Ülkantulayay tañi' if 'dijo' in pr or 'did she say' in pr else 'Ülkantupe tañi')
+                else:menu_click('-nge' if '-nge' in o else '★ amutu-' if '★ amutu-' in o else o[0])
+            ev('NB.tick(12)')
+        for _ in range(60):
+            if kind()=='say':seen+=text();pg.wait_for_timeout(30);A();ev('NB.tick(6)')
+            elif ev('mode')=='battle':ev('NB.tick(12)')
+            else:break
+        return seen
+    def push(d):ev('held.%s=1;NB.tick(1);held.%s=0;NB.tick(4)'%(d,d))
+    def tp(x,y):ev('P.x=P.ox=P.fx=%d;P.y=P.oy=P.fy=%d;P.moving=false;NB.tick(2)'%(x,y))   # stand somewhere else on this map, without loading it again
+    def again(d):ev('B.over=true;endBattle();NB.tick(5);S.hp=NB.stat.maxHP()');push(d);clear();ev('NB.tick(100)')   # leave the fight and walk into the foe again
+    ev('loadMap("n1_kura",15,4);NB.tick(5)');nofoes();go('up',2)
+    ok('the cave mouth leads down to Pire lolo',ev('CUR')=='n1_lolo1' and pos()==(1,6),[ev('CUR'),pos()]);ev('NB.tick(40)');shot('14_lolo1');nofoes()
+    ok('the floor is the game\'s plan: 32 by 18, with its ice',ev('[M.w,M.h]')==[32,18] and ev('grid.flat().filter(c=>c==="i").length')>60,ev('[M.w,M.h]'))
+    ev('loadMap("n1_lolo1",3,5);NB.tick(5)');nofoes();ev('P.dir="up"');A();t=clear();ok('the sign warns about the ice','En el hielo no se frena' in t,t[:60])
+    ev('loadMap("n1_lolo1",9,6);NB.tick(5)');nofoes();go('right',1);ev('NB.tick(80)')
+    ok('a step onto the ice slides until a rock stops it',pos()==(16,6),pos())
+    r=ev("""(()=>{const key=(x,y)=>x+','+y,seen=new Set(),q=[[9,6]];seen.add(key(9,6));
+      while(q.length){const [x,y]=q.shift();for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){let nx=x+dx,ny=y+dy;if(!inB(nx,ny)||!walkable(nx,ny))continue;
+        while(grid[ny][nx]==='i'){const ax=nx+dx,ay=ny+dy;if(!inB(ax,ay)||!walkable(ax,ay))break;nx=ax;ny=ay}
+        if(!seen.has(key(nx,ny))){seen.add(key(nx,ny));q.push([nx,ny])}}}
+      return [seen.has('20,2'),seen.has('22,6')]})()""")
+    ok('by sliding, the key and the far side can both be reached',r==[True,True],r)
+    ev('loadMap("n1_lolo1",21,2);NB.tick(5)');nofoes();go('left',1);clear();ok('the key on the ice is picked up',ev('S.keys')==1 and pos()==(20,2),[ev('S.keys'),pos()])
+    ev('loadMap("n1_lolo1",22,6);NB.tick(5)');nofoes();push('right');clear();ok('the key opens the locked door',ev('S.keys')==0 and ev('walkable(23,6)'))
+    ev('loadMap("n1_lolo1",25,6);NB.tick(5)');nofoes();push('down');go('down',1);push('down');tp(24,9);push('right');clear()
+    ok('a block pushed onto its plate stays there',ev('grid[9][26]')=='Q',ev('grid[9].join("")'))
+    tp(28,6);push('down');go('down',1);push('down');tp(29,9);push('left');t=clear()
+    ok('both plates covered, the gate opens',ev('walkable(29,5)') and ev('!!S.flags["gate:n1_lolo1"]'),ev('grid[5].join("")'));ev('NB.tick(20)');shot('15_gate')
+    ev('loadMap("n1_lolo1",22,13);NB.tick(5)');ev('ents.forEach(e=>{if(e.kind==="foe"&&!e.mini)e.gone=true})');go('left',1);push('left');t=clear()
+    ok('the bell hangs in front of the way down, and it rings','campana sin campanario' in t and ev('mode')=='battle',[t[:60],ev('mode')]);ev('NB.tick(100)');shot('16_bell')
+    ok('the guardians have their own music',ev('AU.name')=='nmMini',ev('AU.name'))
+    r=ev('(()=>{const f=B.foes[0];f.n=2;S.sp=2;const hp=S.hp;NB.rulesets.verbs.foeTurn(B,f,()=>{});NB.tick(90);return [S.sp,S.hp<hp]})()');t=clear()
+    ok('Fütra kampana tolls every third turn: a blow, and a word of newen',r==[1,True] and 'toca, y la orden de callar' in t,[r,t[:60]])
+    again('left');ev('B.foes[0].hp=1');win()
+    ok('the bell falls for good',ev('mode')=='map' and ev('S.flags.nm_c1_m1')==1,[ev('mode'),ev('S.flags.nm_c1_m1')])
+    ev('loadMap("n1_lolo1",13,15);NB.tick(5)');nofoes();go('right',1)
+    ok('the stairs go down to the lower floor',ev('CUR')=='n1_lolo2' and pos()==(1,5),[ev('CUR'),pos()]);nofoes()
+    ev('loadMap("n1_lolo2",15,5);NB.tick(5)');nofoes();push('right');t=clear()
+    ok('the stone door speaks with Pewenray\'s voice and asks',kind()=='menu' and 'Ülkantulayaimi.' in t and 'Chem am ta tatey?' in pg.inner_text('#menu .p'),[kind(),t[:60]]);shot('17_konew')
+    menu_click('Ülkantulayan.');t=clear();ok('a wrong answer leaves it shut','La puerta no se mueve' in t and kind()=='menu' and not ev('walkable(16,5)'),t[:60])
+    menu_click('Ülkantuan.');t=clear();ok('Ülkantuan. opens it','La puerta del konew se abre' in t and ev('walkable(16,5)'),t[:80])
+    ev('loadMap("n1_lolo2",23,12);NB.tick(5);P.dir="down"');A();t=clear();ok('the sign by the stones gives the rule','Tócalas al revés' in t,t[:60])
+    ev('loadMap("n1_lolo2",24,12);NB.tick(5);P.dir="up"');A();t=clear();ok('the big stone says its three words','ülkantu-... ngüma-... ayekan...' in t,t[:60])
+    ev('loadMap("n1_lolo2",22,12);NB.tick(5);P.dir="up"');A();t=clear();ok('touched in the order spoken, the stones go dark','Las piedras se apagan' in t,t[:60])
+    ev('loadMap("n1_lolo2",25,12);NB.tick(5);P.dir="down"');A();t=clear();ok('the last word first: ayekan lights up','ayekan' in t and 'se enciende' in t,t[:60])
+    ev('loadMap("n1_lolo2",26,12);NB.tick(5);P.dir="up"');A();clear();ev('NB.tick(10)');shot('18_echo')
+    ev('loadMap("n1_lolo2",22,12);NB.tick(5);P.dir="up"');ev('KCS.echo[0]={n:2,lit:{2:1,1:1}}');A();t=clear()
+    ok('the echo answered backwards, the slab slides away','una piedra se corre' in t and ev('!!S.flags["kc:n1_lolo2:e0"]') and ev('walkable(22,15)'),t[:80])
+    ev('loadMap("n1_lolo2",1,5);NB.tick(5)');ok('what was solved stays solved on coming back',ev('walkable(22,15)') and ev('walkable(16,5)'))
+    ev('loadMap("n1_lolo2",16,16);NB.tick(5)');ev('ents.forEach(e=>{if(e.kind==="foe"&&!e.mini)e.gone=true})');go('right',1);push('right');t=clear()
+    ok('the song thief is on the stairs','jaula de hielo' in t and ev('mode')=='battle',[t[:60],ev('mode')]);ev('NB.tick(100)');shot('19_thief')
+    r=ev('(()=>{const f=B.foes[0];f.n=1;S.sp=2;NB.rulesets.verbs.foeTurn(B,f,()=>{});return [S.sp,f.cage]})()');t=clear()
+    ok('Ül weñefe puts a word in its cage',r==[1,1] and 'mete tu palabra en la jaula' in t,[r,t[:60]])
+    again('right');ev('B.foes[0].hp=1;B.foes[0].cage=1;S.sp=1');t=win()
+    ok('when it falls the cage opens and the word comes back',ev('S.sp')>=2 and 'La jaula se abre al caer' in t and ev('S.flags.nm_c1_m2')==1,[ev('S.sp'),t[-80:]])
+    ev('loadMap("n1_lolo2",12,16);NB.tick(5)');nofoes();go('right',1)
+    ok('the last stairs lead to the den, beside its brazier',ev('CUR')=='n1_den' and ev('walkable(P.x,P.y)'),[ev('CUR'),pos()]);ev('NB.tick(40)');shot('20_den')
+    x,y=pos();ev('loadMap("n1_den",8,6);NB.tick(5)');go('up',1);push('up');t=clear()
+    ok('the oath stands up, and speaks with Pewenray\'s voice','Ngoymalchefe' in t and 'Ülkantulayay.' in t and ev('mode')=='battle',[t[:60],ev('mode')]);ev('NB.tick(100)');shot('21_oath')
+    r=ev('(()=>{const f=B.foes[0];f.hp=Math.floor(f.max/2);S.sp=1;NB.rulesets.verbs.foeTurn(B,f,()=>{});return [f.id,f.def.pic,S.sp,AU.name]})()');t=clear()
+    ok('under half its strength its ribs open: another body, another music, a word back',r==['n1oat2','n1oat2',2,'nmOath2'] and 'Las costillas' in t,[r,t[:60]]);ev('NB.tick(60)');shot('22_oath2')
+    again('up');ev('B.foes[0].hp=1');t=win()
+    ok('it does not fall until its question is answered, with the oath itself','Ngoymalchefe' in t and 'Los cantos vuelven al lof' in t and ev('S.flags.nm_c1_boss')==1 and ev('mode')=='map',[t[-120:],ev('S.flags.nm_c1_boss')])
+    ev('loadMap("n1_lof",10,6);NB.tick(5)');ok('the songs are back in the lof: its music changes',ev('AU.name')=='nmLof',ev('AU.name'))
+    ev('loadMap("n1_ruka1",6,7);NB.tick(5)');talk('n1_pew');t=clear()
+    ok('in Pewenray\'s ruka Rayen sings, and Pewenray is asked for the words','Ñuke... ülkantuan.' in t and kind()=='menu' and '___ tañi pu püñeñ.' in pg.inner_text('#menu .p'),[t[:60],kind()])
+    menu_click('Ülkantulayay');t=clear();ok('the oath itself is not the answer','Eso es el juramento mismo' in t and kind()=='menu',t[:60])
+    menu_click('Ülkantupe');t=clear(60)
+    ok('Ülkantupe tañi pu püñeñ: the first half of an oath is answered, and the chapter ends',ev('S.flags.nm_c1_done')==1 and ev('S.flags.nm_h_ulk_1')==1 and 'Una mitad respondida' in t,[ev('S.flags.nm_c1_done'),t[-80:]])
+    names=ev('questList().map(x=>x.q.t)');ok('the task list counts it',any('1/10' in n for n in names),names)
     # ---------------- the wekufü
     ev('loadMap("n1_winkul",5,8);NB.tick(5)');nofoes();ev('S.hp=NB.stat.maxHP();S.sp=2;startBattle(["n1nuk","n1wem"],{});NB.tick(100)')
     ok('a fight starts on the snow',ev('mode')=='battle' and kind()=='menu');shot('13_battle')

@@ -91,7 +91,7 @@ function battleEnd(){
       for(let i=0;i<16;i++)B.fx.push({t:-i*3,n:50,x:B.hx-22+Math.random()*44,y:B.hy-60+Math.random()*20,draw(c){if(this.t<0)return;const a=1-this.t/this.n,y=this.y+this.t*.5;c.fillStyle='rgba(255,236,150,'+a.toFixed(2)+')';c.fillRect(Math.round(this.x),Math.round(y)-1,1,3);c.fillRect(Math.round(this.x)-1,Math.round(y),3,1)}});
       const lines=[TL('win',xp,gold,NB.cfg.currency.m||G(NB.cfg.currency))];if(up)lines.push(TL('lvl',S.lvl));
       if(B.rules.won){const more=B.rules.won(B);if(more)lines.push(...more)}
-      B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
+      B.wait(30,()=>say(lines,()=>{const e=B.opts.ent;if(e){e.gone=true;if(e.boss||e.mini||e.flag)setFlag(e.fid)}const o=B.opts;endBattle();persist();NB.emit('battleWon',o);if(o.then)o.then()}))});return true}
   return false}
 function runAway(){B.over=true;sfx('door');for(const m of B.party){m.flip=true;B.tween(m,'ox',LW,26,'in')}B.wait(28,()=>say(TL('ran'),()=>{const e=B.opts.ent;if(e){e.wait=180}endBattle();S.safe=120}))}
 function endBattle(){const s=B.prevSong;B=null;mode='map';fade=1;$('mbtn').style.display='block';menu.style.display='none';if(M&&M.song)playSong(M.song);else if(s)playSong(s)}

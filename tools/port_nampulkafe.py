@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Nodnarb: copy Ñampulkafe's prologue and chapter 1 out of the game's source into the pack games/nampulkafe.
+   python3 tools/port_nampulkafe.py /path/to/nampulkafe/src
+Writes story.js, caves.js, maps.js, foedata.js and songs.js. Every story function, map definition, floor plan and song
+is copied character for character; nothing is retyped. The other files of the pack (game.js, compat.js, port.js,
+foes.js) are written by hand for Nodnarb and are not touched. The game's repository is only read."""
+import re,json,os,subprocess,sys
+if len(sys.argv)<2:raise SystemExit(__doc__)
+SRC=sys.argv[1];OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'games','nampulkafe')
+rd=lambda f:open(os.path.join(SRC,f),encoding='utf-8').read()
+def grab(s,i,kind):
+    """the balanced piece of JavaScript that starts at s[i]: kind 'fn'/'block' ends at the } that closes it, 'call' at the )"""
+    close='}' if kind in('fn','block') else ']' if kind=='list' else ')';d=0;j=i;n=len(s)
+    while j<n:
+        c=s[j]
+        if c in '\'"`':
+            q=c;j+=1
+            while s[j]!=q:
+                j+=2 if s[j]=='\\' else 1
+        elif c=='/' and s[j+1]=='*':j=s.index('*/',j)+1
+        elif c=='/' and s[j+1]=='/' and s[j-1]!=':':j=s.index('\n',j)
+        elif c in '([{':d+=1
+        elif c in ')]}':
+            d-=1
+            if d==0 and c==close:
+                j+=1
+                if s[j:j+1]==';':j+=1
+                return s[i:j]
+        j+=1
+    raise SystemExit('unbalanced at %d'%i)
+def at(s,marker,kind):
+    i=s.index(marker);assert s.count(marker)==1 or kind=='fn',marker
+    return grab(s,i,kind)
+def fn(s,name):
+    m=re.search(r'^function '+name+r'\(',s,re.M);assert m,name;return grab(s,m.start(),'fn')
+def lines(s,a,b):
+    i=s.index(a);j=s.index(b,i);return s[i:j].rstrip()
+pro=rd('nampro.js');ch1=rd('namch1.js');d24=rd('namd24.js');ml=rd('maplogic.js');sc=rd('scripts.js');mus=rd('nammusic.js')
+commit=subprocess.run(['git','rev-parse','--short','HEAD'],cwd=SRC,capture_output=True,text=True).stdout.strip()
+HEAD='/* Copied character for character from Ñampulkafe (brogers36/nampulkafe, commit %s) by a script; the few places\n   where a line had to change for Nodnarb are listed at the top of compat.js. No Mapudungun here is new. */\n'%commit
+
+# ---------------- story.js ----------------
+S=[]
+S.append('/* ============================================================\n   Ñampulkafe on Nodnarb · the story: the frame of the game, the prologue and chapter 1 (Kiñe lof, pire mew)\n   From src/nampro.js, src/namch1.js, src/namd24.js and src/maplogic.js.\n   ============================================================ */\n'+HEAD)
+S.append('/* ---- nampro.js: the oaths ---- */\n'+lines(pro,'const NM_OATHS=[','\n/* ---------- a new game starts'))
+op=fn(pro,'nmOpening')
+pre="$('title').style.display='none';mode='map';loadMap('nm_rupu',4,7,true);P.dir='right';S.save={map:'nm_rupu',x:4,y:7};persist();"
+assert pre in op;op=op.replace(pre,"P.dir='right';S.save={map:'nm_rupu',x:4,y:7};persist();")
+S.append('/* ---- nampro.js: the opening ---- */\n'+op+'\n'+fn(pro,'nmWake'))
+S.append('/* ---- namd24.js: the dog may be given another name; the texts follow it ---- */\n'+lines(d24,"const DOGK='Kallfütrewa'",'\n{const _s=say'if '\n{const _s=say' in d24 else '\nconst dogLines'))
+S.append('/* ---- nampro.js: the road of the years ---- */\n'+fn(pro,'nmDogMeet')+'\n'+fn(pro,'nmRingState')+'\n'+fn(pro,'nmRing')+'\n'+fn(pro,'nmDrawRing'))
+dt=fn(pro,'nmDogTalk')
+S.append(dt+'\n'+fn(pro,'nmGainHalf'))
+S.append('/* ---- maplogic.js: a piece of piwke ---- */\n'+fn(ml,'gainPiwke'))
+S.append('/* ---- nampro.js: the tasks and the guide of this game ---- */\nconst NM_TASKS=[];   // each chapter pushes a function F=>[ [title, done, es, en], ... ]\nconst NM_GUIDE=[];   // each chapter pushes a function F=>target or null')
+q1=re.search(r"^  if\(!F\.nm_dog\)Q\(.*$",pro,re.M).group(0);q2=re.search(r"^  if\(F\.nm_dog\)Q\('Juramentos.*$",pro,re.M).group(0)
+S.append("NB.addQuestSource(F=>{const out=[],Q=(t,done,es,en)=>out.push({t,done:!!done,es,en});\n"+q1+"\n  for(const f of NM_TASKS)for(const t of f(F))Q.apply(null,t);\n"+q2+"\n  return out});")
+g1=re.search(r"^  if\(!F\.nm_dog\)return\{map:'nm_rupu'.*$",pro,re.M).group(0)
+S.append("function guideTarget(){const F=S.flags;\n"+g1+"\n  for(const f of NM_GUIDE){const g=f(F);if(g!==undefined)return g}\n  return null}")
+S.append('/* ---- namch1.js: chapter 1 ---- */\n'+re.search(r"^const NMO1=.*$",ch1,re.M).group(0)+'\n'+re.search(r"^const NM1_NOTYET=.*$",ch1,re.M).group(0))
+S.append(fn(ch1,'nmC1Arrive'))
+S.append('/* the ring back to the road of the years, at the west end of the slope */\n'+at(ch1,'{const _ed=edge;','block'))
+for f in ['n1Lonko','n1Pewenray','n1Rayen','n1Son','n1Papay','n1Kids','n1Weaver','n1Kona','n1Cook','n1BossWon','n1Final']:S.append(fn(ch1,f))
+S.append('/* ---- namch1.js: the task list and the guide ---- */\n'+at(ch1,'NM_TASKS.push(','call'))
+i=ch1.index('NM_GUIDE.push(');g_a=grab(ch1,i,'call');j=ch1.index('NM_GUIDE.push(',i+10);g_b=grab(ch1,j,'call');S.append(g_a+'\n'+g_b)
+open(os.path.join(OUT,'story.js'),'w',encoding='utf-8').write('\n'.join(S)+'\n')
+
+# ---------------- maps.js ----------------
+M=['/* ============================================================\n   Ñampulkafe on Nodnarb · the maps of the prologue and of chapter 1, in the game\'s own format\n   (kyMap, read by compat.js). From src/nampro.js, src/namch1.js and src/namrows.js.\n   ============================================================ */\n'+HEAD]
+M.append(lines(pro,'KYROWS.nm_rupu=[','\nfunction nmDogMeet'))
+rows=rd('namrows.js');i=rows.index('Object.assign(KYROWS,')+len('Object.assign(KYROWS,');R=json.JSONDecoder().raw_decode(rows[i:])[0]
+ids=['n1_winkul','n1_lof','n1_ruka1','n1_ruka2','n1_ruka3','n1_kura','n1_lolo1','n1_lolo2','n1_den']
+M.append('/* ---- namrows.js ---- */\n'+'\n'.join('KYROWS.%s=[\n%s];'%(k,',\n'.join("  '%s'"%r for r in R[k])) for k in ids))
+M.append('/* ---- namch1.js ---- */\n'+re.search(r"^const NM1OUT=.*$",ch1,re.M).group(0)+'\n'+re.search(r"^const NM1D=.*$",ch1,re.M).group(0))
+for k in ids:
+    t=at(ch1,"kyMap('%s',"%k,'call');t=t.replace('MAPS.l_ruka1','KY_RUKA');M.append(t)
+cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
+M.append('/* ---- namcavedata.js: the plans of the two floors of Pire lolo (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
+M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
+open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
+
+# ---------------- songs.js ----------------
+i=mus.index('(function(){');j=mus.index('\n})();',i)+len('\n})();')
+open(os.path.join(OUT,'songs.js'),'w',encoding='utf-8').write('/* ============================================================\n   Ñampulkafe on Nodnarb · the music of the road of the years and of chapter 1 (src/nammusic.js)\n   ============================================================ */\n'+HEAD+'const SONGS=NB.songs,SONGSET={};   // the games\' names for the song table and the per-region sets\n'+mus[i:j]+'\n')
+
+
+# ---------------- caves.js ----------------
+kc=rd('kuycaves.js');ui=rd('ui.js');ks=rd('kuystage.js')
+C=['/* ============================================================\n   Ñampulkafe on Nodnarb · the floors of the caves, as the games build them (src/kuycaves.js), and what goes with them\n   Only what Pire lolo uses is here: the builder itself (whole), the echo stones, the slab they move, the konew door.\n   Ice is the engine\'s own tile. Ash, the flood, arches, flames and jars, smoke and threads come with their caves.\n   ============================================================ */\n'+HEAD]
+C.append('/* ---- ui.js ---- */\n'+re.search(r"^const PRAISE=.*$",ui,re.M).group(0)+'\n'+re.search(r"^let praiseI=.*$",ui,re.M).group(0))
+C.append('/* ---- kuycaves.js: the builder ---- */\n'+re.search(r"^const KC_CH=.*$",kc,re.M).group(0)+'\n'+re.search(r"^let KCS=.*$",kc,re.M).group(0)+'\n'+fn(kc,'kcBuild'))
+C.append('/* ---- kuycaves.js: state ---- */\n'+re.search(r"^const kcKey=.*$",kc,re.M).group(0)+'\n'+fn(kc,'kcWater')+'\n'+fn(kc,'kcOpen')+'\n'+fn(kc,'kcApply'))
+C.append('/* ---- kuycaves.js: the echo stones and the slab ---- */\n'+fn(kc,'kcEchoOf')+'\n'+fn(kc,'kcGl')+'\nconst TILEX={};\n'+'\n'.join(at(kc,"TILEX['%s']={"%ch,'block') for ch in 'εηΔ'))
+C.append(fn(kc,'kcDoorPic'))
+rk=grab(kc,kc.index('rock(c,X,Y,v){'),'fn');C.append('/* ---- kuycaves.js KC_SKIN.ifun (Pire lolo wears it: src/nammove.js): its rocks are icicles ---- */\nfunction kcIceRock'+rk[len('rock'):])
+C.append('/* ---- scripts.js: a konew door ---- */\n'+fn(rd('scripts.js'),'konew'))
+C.append('/* ---- kuystage.js: mürke, and the chest that holds it ---- */\nconst KY_MURKE='+re.search(r"^ITEMS\.murke=(\{.*?\});",ks,re.M).group(1)+';\nfunction kyMurkeChest(){S.items.murke=(S.items.murke||0)+2;S.gold+=25;persist();sfx(\'pick\');return '+at(ks,"say([L('','Mürke','Dos bolsitas",'call')+'}')
+open(os.path.join(OUT,'caves.js'),'w',encoding='utf-8').write('\n'.join(C)+'\n')
+
+# ---------------- foedata.js ----------------
+STR=r"'((?:[^'\\]|\\.)*)'"
+L=ch1.split('\n')
+def strs(*keys):
+    out=[]
+    for k in keys:
+        l=[x for x in L if k in x];assert len(l)==1,k
+        out+=[m.group(0) for m in re.finditer(STR,l[0]) if len(m.group(1))>14]
+    return out
+FW={'n1kam':strs("if(t==='n1kam')"),'n1thi':strs("if(t==='n1thi')","if(e.nk%4===0&&e.hp<e.max){const h=Math.min(7"),
+    'open':strs("if(t==='n1oat'&&e.hp>0&&e.hp<=e.max*.5)"),'n1oat2':strs("if(t==='n1oat2'){if(e.nk%4===0)","if(e.nk%3===1&&(S.sp||0)<SPMAX){S.sp=(S.sp||0)+1;fx.push('Un canto pasa"),
+    'n1oat':strs("if(e.nk%3===0){if((S.sp||0)>0)S.sp--;hitP(e,1.15","if(e.nk%5===0&&e.hp<e.max){const h=Math.min(10")}
+F=['/* ============================================================\n   Ñampulkafe on Nodnarb · the words of the cave\'s three fights (src/namch1.js), for foes.js\n   ============================================================ */\n'+HEAD]
+F.append('/* what the two guardians and the oath say as they act, in the order the game has them (es, en, es, en...) */\nconst NM_FW={\n'+',\n'.join("  %s:[%s]"%(k,',\n    '.join(v)) for k,v in FW.items())+'};')
+F.append('/* the words in the cage come back */\nconst NM_CAGE='+at(ch1,"N('La jaula se abre al caer",'call')+';')
+F.append('/* the oath\'s question is the oath itself (the game\'s kyBossQ) */\nconst NM_OATHQ='+at(ch1,"[{q:{m:'___',es:'Pewenray juró",'list')+';')
+F.append(fn(ch1,'nmToll'))
+open(os.path.join(OUT,'foedata.js'),'w',encoding='utf-8').write('\n'.join(F)+'\n')
+print('written to',OUT,'from commit',commit)

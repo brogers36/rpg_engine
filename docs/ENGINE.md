@@ -297,6 +297,8 @@ NB.addQuestSource(F => [{t:'Papay', done:F.nm_c1_papay, es:'...', en:'...'}]);
 
 On a map: `things:[{x,y,draw(c,px,py,e),touch(e),act(e),solid:false}]` for anything with its own drawing (a ring of light); people may have `bub:['...']` (a small bubble over their head when the player is near), `touch(e)`, `fixed:1` (they do not turn to the player) and `cycle:1` (their frames are a full cycle, played in order); `snow:1` paints the grass as snow; `filter:'css filter'` puts a colour cast over the screen on that map; a ruka tile (`R`) listed in `doors` is its way in; a chest may be `{run(){...}}`; a foe on the map may have `pre:[lines]` (said before the fight), `then()` (after it is won), `song`, `mini:1` and `flag:'name'` (beaten for good under that flag). A foe's definition may have `turn(B,foe,done)`: its own way of fighting, tried before its listed moves (return `true` once it has taken the turn and will call `done`; `foe.n` counts its turns), and `gold:[least,most]`. A person's picture set may have `stand<dir>_<n>` frames for standing still.
 
+Ice (0.8.0): the tile `i` is walked on, and a step onto it goes on in the same direction until something is in the way. Any tile may say `slide:1` for the same, and `keepOff:1` so that people and foes who wander stay off it. A foe on the map with `mini:1` or `flag:'name'` is remembered as beaten, like a boss.
+
 ## 8. State, flags, hooks
 
 `S` is the saved game (plain JSON): `hp, lvl, xp, gold, keys, items, roots, flags, gloss, map, x, y, save`. Use `flag('k')`, `setFlag('k')`, `giveItem('id',n)`, `persist()`. Replace stat rules with `NB.stat.maxHP=()=>...` (also `atk`, `def`, `xpNeed`, `levelUp`).

@@ -63,6 +63,9 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('L',{walk:false,prop:()=>obj('lock',16,22,c=>{R(c,1,1,14,20,'#6a4418');R(c,1,1,14,1,'#9a6a2c');for(let i=0;i<3;i++)R(c,5+i*4,2,1,19,'#4a2c10');
       R(c,1,6,14,2,'#3a3a44');R(c,1,15,14,2,'#3a3a44');R(c,6,9,4,5,'#e2c27a');R(c,7,10,2,2,'#1a1410');R(c,7,12,1,1,'#1a1410')},'#1a0e04'),pdy:-6,
     bump(x,y){if(S.keys>0){S.keys--;changeTile(x,y,M.floor,true);sfx('door');persist();say(TL('unlock'))}else if(!P.bump){P.bump=1;sfx('bad');say(TL('locked'))}return true}});
+  /* ice: a step onto it keeps going until something stops the player (slide); those who wander keep off it (keepOff) */
+  NB.tile('i',{walk:true,slide:1,keepOff:1,paint(c,px,py,x,y){R(c,px,py,16,16,'#8fc4e8');R(c,px,py,16,1,'#d8f0ff');R(c,px,py,1,16,'#c0e4fa');R(c,px,py+15,16,1,'#6aa4d0');R(c,px+15,py,1,16,'#74acd6');
+      const v=Math.floor(h2(x||0,y||0,77)*5);R(c,px+3+v,py+4,4,1,'#eaf8ff');R(c,px+4+v,py+5,2,1,'#eaf8ff');R(c,px+9-v,py+10,3,1,'#b4dcf6');if(v===2)R(c,px+6,py+12,1,2,'#6aa4d0')}});
   NB.tile('S',{walk:true,paint(c,px,py){R(c,px,py,16,16,'#0a0a0e');for(let i=0;i<4;i++){R(c,px+1+i,py+2+i*3.5,14-i*2,3,rgb(lerp3(PL.C3,PL.C0,i/3.5)));R(c,px+1+i,py+2+i*3.5,14-i*2,1,rgb(lerp3([255,255,255],PL.C2,.5+i*.14)))}},
     step(x,y){const s=M.stairs&&M.stairs[x+','+y];if(!s)return;if(s.req&&!flag(s.req)){say(s.reqMsg);return}sfx('door');loadMap(s.to,s.x,s.y,s.dir)}});
   NB.tile('k',{walk:true,paint(c,px,py){shadow(c,px,py,4,1.6);c.drawImage(obj('key',10,14,c2=>{R(c2,2,1,5,5,'#e2c27a');R(c2,3,2,3,3,'#00000000');c2.clearRect(4,2,1,3);c2.clearRect(3,3,3,1);R(c2,4,6,2,7,'#e2c27a');R(c2,6,9,2,1,'#e2c27a');R(c2,6,11,2,1,'#e2c27a');R(c2,2,1,1,5,'#fff0b0');R(c2,4,6,1,7,'#fff0b0')},'#3a2a08'),px+3,py)},
