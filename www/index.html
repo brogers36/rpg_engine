@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='1ca189c-202612271927';</script>
+<script>window.NB_BUILD='721d695-202612272207';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.9.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.10.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -834,6 +834,35 @@ function gpix(gx,gy,f,gov){
     return (ly%4===0)?PL.X3:((gx>>3)+(ly>>2))%2?PL.X0:PL.X2}
   return [0,0,0]}
 /* paint the whole ground once per map; water gets three frames */
+/* zones while painting: the palette and the snow of the pixel about to be painted */
+let ZP=null,ZMIX=null,PLM=null,SNM=false;
+function zset(x,y){let tx=x>>4,ty=y>>4;if(ZMIX[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
+  const q=ZP[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}}
+/* ---------- squares: the ground of a big map, painted a piece at a time ----------
+   A map of 2500 tiles or more (or one that says squares:true) has no picture of its whole ground. It is cut into squares
+   of 8 by 8 tiles. A square that comes into view is first sketched (one colour for every 4 by 4 pixels, at once), then
+   painted properly a few rows at a time, a few thousandths of a second each frame, nearest the player first; after
+   those, the squares just out of view, so that walking does not show sketches. The furthest are forgotten. */
+let CHUNKS=null;const CSZ=8,CPX=CSZ*16;
+function chunkAt(cx,cy){const k=cx+','+cy;let q=CHUNKS.get(k);if(q)return q;
+  const x0=cx*CPX,y0=cy*CPX,W=Math.min(CPX,M.w*16-x0),H=Math.min(CPX,M.h*16-y0),[gr,gc]=mk(CPX,CPX),[cv]=mk(CPX,CPX);
+  q={cx,cy,x0,y0,W,H,gr,gc,cv,w:[null,null],row:0,fine:false,flat:false,water:false,id:null,wid:null,seen:0};
+  for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){const X=x0+x+1,Y=y0+y+1;if(ZP)zset(X,Y);const col=gpix(X,Y,0);gc.fillStyle='rgb('+col[0]+','+col[1]+','+col[2]+')';gc.fillRect(x,y,4,4)}
+  PL=PLM;SNOWG=SNM;
+  for(let ty=cy*CSZ;ty<Math.min(M.h,cy*CSZ+CSZ)&&!q.water;ty++)for(let tx=cx*CSZ;tx<Math.min(M.w,cx*CSZ+CSZ);tx++)if(GT[ty][tx]==='w'){q.water=true;break}
+  CHUNKS.set(k,q);return q}
+/* paint more rows of a square's proper picture, until the time is up; true when it is finished */
+function chunkFine(q,until){const {x0,y0,W,H}=q;
+  if(!q.id){q.id=q.gc.createImageData(W,H);if(q.water)q.wid=[q.gc.createImageData(W,H),q.gc.createImageData(W,H)]}
+  const d=q.id.data;
+  while(q.row<H){const y=q.row,Y=y0+y,gr=GT[Y>>4];
+    for(let x=0;x<W;x++){const X=x0+x,i=(y*W+x)*4;if(ZP)zset(X,Y);const col=gpix(X,Y,0);d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;
+      if(q.water&&gr[X>>4]==='w')for(let f=1;f<3;f++){const c2=gpix(X,Y,f),wd=q.wid[f-1].data;wd[i]=c2[0];wd[i+1]=c2[1];wd[i+2]=c2[2];wd[i+3]=255}}
+    q.row++;if(performance.now()>=until)break}
+  PL=PLM;SNOWG=SNM;
+  if(q.row<H)return false;
+  q.gc.putImageData(q.id,0,0);if(q.water)q.w=q.wid.map(im=>{const [wc,wx]=mk(CPX,CPX);wx.putImageData(im,0,0);return wc});
+  q.id=q.wid=null;q.fine=true;q.flat=false;return true}
 function buildGround(){
   applyPal(M);SNOWG=!!M.snow;const w=M.w*T,h=M.h*T;
   GT=grid.map(r=>r.map(ch=>{const t=NB.tiles[ch]||{};if(t.g)return t.g;const u=NB.tiles[t.under||M.floor]||{};return u.g||(NB.tiles[M.floor]||{}).g||'g'}));
@@ -844,18 +873,19 @@ function buildGround(){
       if(m<WD[y][x]){WD[y][x]=m;ch=true}}if(!ch)break}
   for(const r of WD)for(let i=0;i<r.length;i++)if(r[i]===99)r[i]=6;
   /* zones: each has its palette and may be under snow. Where two meet, the border follows a slow noise, not the tiles */
-  let zp=null,zmix=null;const PLM=PL,SNM=SNOWG;
+  let zp=null;PLM=PL;SNM=SNOWG;ZMIX=null;
   if(M.zone&&M.zones){zp={};for(const k in M.zones){const z=M.zones[k];if(z.pal){applyPal({pal:z.pal});zp[k]={PL,snow:!!z.snow}}else zp[k]={PL:PLM,snow:!!z.snow}}PL=PLM;
     const ZT=grid.map((r,y)=>r.map((q,x)=>M.zone(x,y)));M._zt=ZT;
-    zmix=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
-  const zset=(x,y)=>{let tx=x>>4,ty=y>>4;if(zmix[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
-    const q=zp[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}};
+    ZMIX=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
+  ZP=zp;CHUNKS=null;
+  /* a big map is not painted whole: it is painted in squares as the player comes near (see the squares below) */
+  if(M.squares!==undefined?M.squares:M.w*M.h>=2500){CHUNKS=new Map();GROUND=null;WATERF=[];return}
   const [cv,c]=mk(w,h),id=c.createImageData(w,h),d=id.data;let water=false;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(zp)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(ZP)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
   c.putImageData(id,0,0);GROUND=cv;WATERF=[];
   if(water)for(let f=1;f<3;f++){const [wc,wx]=mk(w,h),wi=wx.createImageData(w,h),wd=wi.data;
     for(let ty=0;ty<M.h;ty++)for(let tx=0;tx<M.w;tx++){if(GT[ty][tx]!=='w')continue;
-      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(zp)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
+      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(ZP)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
     wx.putImageData(wi,0,0);WATERF.push(wc)}
   PL=PLM;SNOWG=SNM}
 
@@ -1134,10 +1164,32 @@ function loadMap(id,x,y,dir){
 /* the map's picture: the painted ground (ground.js, once per map), the flat things on it, and the list of
    things that stand up (trees, rukas, chests, blocks...), which are drawn in depth order with the people */
 let PROPS=[];
+/* the ground of a big map: draw the squares in view, and spend a little time painting (see ground.js) */
+function drawSquares(c,ox,oy,wf){
+  const nx=Math.ceil(M.w/CSZ),ny=Math.ceil(M.h/CSZ),a0=clamp(Math.floor(-ox/CPX),0,nx-1),a1=clamp(Math.floor((-ox+LW-1)/CPX),0,nx-1),b0=clamp(Math.floor(-oy/CPX),0,ny-1),b1=clamp(Math.floor((-oy+LH-1)/CPX),0,ny-1);
+  const todo=[],pcx=(P.fx*T+8)/CPX-.5,pcy=(P.fy*T+8)/CPX-.5;
+  for(let cy=b0;cy<=b1;cy++)for(let cx=a0;cx<=a1;cx++){const q=chunkAt(cx,cy);if(!q.flat)chunkFlat(q);q.seen=frame;
+    c.drawImage(q.cv,q.x0+ox,q.y0+oy);if(wf&&q.w[wf-1])c.drawImage(q.w[wf-1],q.x0+ox,q.y0+oy);
+    if(!q.fine)todo.push([Math.abs(cx-pcx)+Math.abs(cy-pcy),cx,cy])}
+  for(let cy=Math.max(0,b0-1);cy<=Math.min(ny-1,b1+1);cy++)for(let cx=Math.max(0,a0-1);cx<=Math.min(nx-1,a1+1);cx++){if(cx>=a0&&cx<=a1&&cy>=b0&&cy<=b1)continue;
+    const q=CHUNKS.get(cx+','+cy);if(q)q.seen=frame;if(!q||!q.fine)todo.push([100+Math.abs(cx-pcx)+Math.abs(cy-pcy),cx,cy])}
+  if(todo.length){todo.sort((a,b)=>a[0]-b[0]);const until=performance.now()+(NB.manual?30:NB.cfg.paintMs||4);
+    for(const t of todo){if(performance.now()>=until)break;chunkFine(chunkAt(t[1],t[2]),until)}}
+  if(CHUNKS.size>110){const old=[...CHUNKS.entries()].sort((a,b)=>a[1].seen-b[1].seen);for(let i=0;i<old.length-90;i++)CHUNKS.delete(old[i][0])}}
+/* what a tile paints flat on the ground */
+function flatTile(g,t,x,y){if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)}
+/* a square of a big map: its ground with the flat things of its tiles on top. The tiles one step outside it are painted
+   too, since a shadow may reach over the edge */
+let SHADE=[];
+function chunkFlat(q){const c=q.cv.getContext('2d');c.clearRect(0,0,CPX,CPX);c.drawImage(q.gr,0,0);c.save();c.translate(-q.x0,-q.y0);
+  for(let y=q.cy*CSZ-1;y<=q.cy*CSZ+CSZ;y++)for(let x=q.cx*CSZ-1;x<=q.cx*CSZ+CSZ;x++){if(!inB(x,y))continue;const t=NB.tiles[grid[y][x]]||NB.tiles['?'];if(t.under)flatTile(c,NB.tiles[t.under],x,y);flatTile(c,t,x,y)}
+  c.fillStyle='rgba(0,10,20,.28)';for(const r of SHADE)if(r[0]<q.x0+CPX&&r[0]+r[2]>q.x0&&r[1]<q.y0+CPX&&r[1]+r[3]>q.y0)c.fillRect(r[0],r[1],r[2],r[3]);
+  c.restore();q.flat=true}
 function buildLayers(){
-  const w=M.w*T,h=M.h*T;if(!BGL||BGL.width!==w||BGL.height!==h)BGL=mk(w,h)[0];
-  const g=BGL.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(GROUND,0,0);PROPS=[];
-  const flat=(t,x,y)=>{if(!t)return;if(t.img&&NB.art.ready(t.img.src))g.drawImage(NB.art.img(t.img.src),t.img.sx||0,t.img.sy||0,T,T,x*T,y*T,T,T);else if(t.paint)t.paint(g,x*T,y*T,x,y)};
+  const w=M.w*T,h=M.h*T,big=!!CHUNKS;let g=null;PROPS=[];SHADE=[];
+  if(big){BGL=null;for(const q of CHUNKS.values())q.flat=false}
+  else{if(!BGL||BGL.width!==w||BGL.height!==h)BGL=mk(w,h)[0];g=BGL.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(GROUND,0,0)}
+  const flat=(t,x,y)=>{if(g)flatTile(g,t,x,y)};
   const seen={};
   for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){const ch=grid[y][x],t=NB.tiles[ch]||NB.tiles['?'];
     if(t.under)flat(NB.tiles[t.under],x,y);
@@ -1151,7 +1203,7 @@ function buildLayers(){
       let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
       while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
       for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
-      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh,x,y);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh,x,y);if(g){g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4)}else SHADE.push([x*T+2,(y+bh)*T-3,bw*T-2,4]);
       PROPS.push({cv:pic||rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2,smoke:[x*T+rk.smoke[0],y*T+rk.smoke[1]],lit:!!(M.doors&&Object.keys(M.doors).some(k=>{const [dx,dy]=k.split(',').map(Number);return dx>=x&&dx<x+bw&&dy>=y&&dy<y+bh}))})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */
@@ -1248,8 +1300,10 @@ function drawMap(c){
   const mw=M.w*T,mh=M.h*T;
   camX=mw<=LW?-(LW-mw)/2:clamp(P.fx*T+8-LW/2,0,mw-LW);camY=mh<=LH?-(LH-mh)/2:clamp(P.fy*T+8-LH/2,0,mh-LH);
   const ox=-Math.round(camX),oy=-Math.round(camY);
-  c.fillStyle='#000';c.fillRect(0,0,LW,LH);c.drawImage(BGL,ox,oy);
-  const wf=Math.floor(frame/24)%3;if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy);   // moving water (water tiles only)
+  c.fillStyle='#000';c.fillRect(0,0,LW,LH);
+  const wf=Math.floor(frame/24)%3;
+  if(CHUNKS)drawSquares(c,ox,oy,wf);
+  else{c.drawImage(BGL,ox,oy);if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy)}   // moving water (water tiles only)
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
   const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});

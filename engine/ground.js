@@ -123,6 +123,35 @@ function gpix(gx,gy,f,gov){
     return (ly%4===0)?PL.X3:((gx>>3)+(ly>>2))%2?PL.X0:PL.X2}
   return [0,0,0]}
 /* paint the whole ground once per map; water gets three frames */
+/* zones while painting: the palette and the snow of the pixel about to be painted */
+let ZP=null,ZMIX=null,PLM=null,SNM=false;
+function zset(x,y){let tx=x>>4,ty=y>>4;if(ZMIX[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
+  const q=ZP[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}}
+/* ---------- squares: the ground of a big map, painted a piece at a time ----------
+   A map of 2500 tiles or more (or one that says squares:true) has no picture of its whole ground. It is cut into squares
+   of 8 by 8 tiles. A square that comes into view is first sketched (one colour for every 4 by 4 pixels, at once), then
+   painted properly a few rows at a time, a few thousandths of a second each frame, nearest the player first; after
+   those, the squares just out of view, so that walking does not show sketches. The furthest are forgotten. */
+let CHUNKS=null;const CSZ=8,CPX=CSZ*16;
+function chunkAt(cx,cy){const k=cx+','+cy;let q=CHUNKS.get(k);if(q)return q;
+  const x0=cx*CPX,y0=cy*CPX,W=Math.min(CPX,M.w*16-x0),H=Math.min(CPX,M.h*16-y0),[gr,gc]=mk(CPX,CPX),[cv]=mk(CPX,CPX);
+  q={cx,cy,x0,y0,W,H,gr,gc,cv,w:[null,null],row:0,fine:false,flat:false,water:false,id:null,wid:null,seen:0};
+  for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){const X=x0+x+1,Y=y0+y+1;if(ZP)zset(X,Y);const col=gpix(X,Y,0);gc.fillStyle='rgb('+col[0]+','+col[1]+','+col[2]+')';gc.fillRect(x,y,4,4)}
+  PL=PLM;SNOWG=SNM;
+  for(let ty=cy*CSZ;ty<Math.min(M.h,cy*CSZ+CSZ)&&!q.water;ty++)for(let tx=cx*CSZ;tx<Math.min(M.w,cx*CSZ+CSZ);tx++)if(GT[ty][tx]==='w'){q.water=true;break}
+  CHUNKS.set(k,q);return q}
+/* paint more rows of a square's proper picture, until the time is up; true when it is finished */
+function chunkFine(q,until){const {x0,y0,W,H}=q;
+  if(!q.id){q.id=q.gc.createImageData(W,H);if(q.water)q.wid=[q.gc.createImageData(W,H),q.gc.createImageData(W,H)]}
+  const d=q.id.data;
+  while(q.row<H){const y=q.row,Y=y0+y,gr=GT[Y>>4];
+    for(let x=0;x<W;x++){const X=x0+x,i=(y*W+x)*4;if(ZP)zset(X,Y);const col=gpix(X,Y,0);d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;
+      if(q.water&&gr[X>>4]==='w')for(let f=1;f<3;f++){const c2=gpix(X,Y,f),wd=q.wid[f-1].data;wd[i]=c2[0];wd[i+1]=c2[1];wd[i+2]=c2[2];wd[i+3]=255}}
+    q.row++;if(performance.now()>=until)break}
+  PL=PLM;SNOWG=SNM;
+  if(q.row<H)return false;
+  q.gc.putImageData(q.id,0,0);if(q.water)q.w=q.wid.map(im=>{const [wc,wx]=mk(CPX,CPX);wx.putImageData(im,0,0);return wc});
+  q.id=q.wid=null;q.fine=true;q.flat=false;return true}
 function buildGround(){
   applyPal(M);SNOWG=!!M.snow;const w=M.w*T,h=M.h*T;
   GT=grid.map(r=>r.map(ch=>{const t=NB.tiles[ch]||{};if(t.g)return t.g;const u=NB.tiles[t.under||M.floor]||{};return u.g||(NB.tiles[M.floor]||{}).g||'g'}));
@@ -133,17 +162,18 @@ function buildGround(){
       if(m<WD[y][x]){WD[y][x]=m;ch=true}}if(!ch)break}
   for(const r of WD)for(let i=0;i<r.length;i++)if(r[i]===99)r[i]=6;
   /* zones: each has its palette and may be under snow. Where two meet, the border follows a slow noise, not the tiles */
-  let zp=null,zmix=null;const PLM=PL,SNM=SNOWG;
+  let zp=null;PLM=PL;SNM=SNOWG;ZMIX=null;
   if(M.zone&&M.zones){zp={};for(const k in M.zones){const z=M.zones[k];if(z.pal){applyPal({pal:z.pal});zp[k]={PL,snow:!!z.snow}}else zp[k]={PL:PLM,snow:!!z.snow}}PL=PLM;
     const ZT=grid.map((r,y)=>r.map((q,x)=>M.zone(x,y)));M._zt=ZT;
-    zmix=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
-  const zset=(x,y)=>{let tx=x>>4,ty=y>>4;if(zmix[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
-    const q=zp[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}};
+    ZMIX=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
+  ZP=zp;CHUNKS=null;
+  /* a big map is not painted whole: it is painted in squares as the player comes near (see the squares below) */
+  if(M.squares!==undefined?M.squares:M.w*M.h>=2500){CHUNKS=new Map();GROUND=null;WATERF=[];return}
   const [cv,c]=mk(w,h),id=c.createImageData(w,h),d=id.data;let water=false;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(zp)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(ZP)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
   c.putImageData(id,0,0);GROUND=cv;WATERF=[];
   if(water)for(let f=1;f<3;f++){const [wc,wx]=mk(w,h),wi=wx.createImageData(w,h),wd=wi.data;
     for(let ty=0;ty<M.h;ty++)for(let tx=0;tx<M.w;tx++){if(GT[ty][tx]!=='w')continue;
-      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(zp)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
+      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(ZP)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
     wx.putImageData(wi,0,0);WATERF.push(wc)}
   PL=PLM;SNOWG=SNM}
