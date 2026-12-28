@@ -12,7 +12,10 @@
 Object.assign(PALS,{williche:{G0:'#123a2a',G1:'#1e5a3c',G2:'#2e7a4c',G3:'#5aa870',GY:'#3a8a58',GL:'#7ab890',GM:'#4a9a66',S0:'#7a7a6a',S1:'#a8a894',S2:'#c4c2ac',S3:'#e0dec8',D1:'#5a4a3a',D2:'#6e5c48',D3:'#8a7860',FR:'#e04880',FY:'#f0e070',FW:'#ffffff'},
   puelmapu:{G0:'#5a4a16',G1:'#8a7224',G2:'#b09434',G3:'#d8c05c',GY:'#c0a040',GL:'#e8d47c',GM:'#caa84c',S0:'#9a8456',S1:'#c4ac78',S2:'#dcc896',S3:'#f0e2b8',D1:'#8a6a3a',D2:'#aa8850',D3:'#c8a86c',FR:'#d84830',FY:'#f8e048',FW:'#fff8e0'},
   salar:{G0:'#6a6240',G1:'#8a8258',G2:'#a89e70',G3:'#c8c094',GY:'#b0a878',GL:'#d8d0a8',GM:'#beb484',S0:'#c0bcae',S1:'#dedacc',S2:'#efecdf',S3:'#fffdf2',D1:'#a89a7e',D2:'#c0b496',D3:'#d8ccb0',W0:'#4a6a62',W1:'#6a9a8a',W2:'#8ab8a6',W3:'#b0d8c6',WF:'#e0f4ea',FR:'#d84830',FY:'#f8e048',FW:'#ffffff'},
-  nagche:{G0:'#24461a',G1:'#3e7426',G2:'#5c9c34',G3:'#9ccc58',GY:'#6aa83c',GL:'#a4d070',GM:'#80b450',D1:'#9a6438',D2:'#b8844c',D3:'#d6aa68',FR:'#d83850',FY:'#f8d040',FW:'#fff8e8'}});
+  nagche:{G0:'#24461a',G1:'#3e7426',G2:'#5c9c34',G3:'#9ccc58',GY:'#6aa83c',GL:'#a4d070',GM:'#80b450',D1:'#9a6438',D2:'#b8844c',D3:'#d6aa68',FR:'#d83850',FY:'#f8d040',FW:'#fff8e8'},
+  stgo:{C0:'#3a3a44',C1:'#5a5a66',C2:'#73737e',C3:'#8e8e98',CD:'#4a4a54',G0:'#1e4420',G1:'#2f6630',G2:'#428442',G3:'#6aa862',GY:'#4e8a4a',GL:'#80b878',GM:'#60a058',S0:'#7a7a80',S1:'#9a9aa2',S2:'#b2b2ba',S3:'#c8c8d0',D1:'#8a7050',D2:'#a28866',D3:'#bca380',FR:'#d84850',FY:'#f8d048',FW:'#ffffff'},
+  metro:{C0:'#14161c',C1:'#2c3038',C2:'#3c424c',C3:'#5a626e',CD:'#22262e'},
+  deptoin:{C0:'#2a1c12',C1:'#4a3420',C2:'#6a4c30',C3:'#8a6a44',CD:'#3a2818'}});
 /* ---- urban.js: the houses and lamps of the cities ---- */
 const UPAL={wall:['#d9b48c','#c99ba2','#93b2c9','#e4d7b6','#9fc3a3','#b9b5b1','#c57d63','#d7c47e','#a8a0c8'],
   roofz:['#7d8690','#98a1aa','#5c646c'],glass:'#a9c9e2',glassHi:'#e8f4ff',glassDk:'#5f7f98',frame:'#2d2a2a',doorc:'#4a3224',doorHi:'#7a5a40',
@@ -102,6 +105,27 @@ function buildingCanvas(bw,bh,seed,opt){
 function lampCanvas(){const k='lamp';if(UCACHE[k])return UCACHE[k];const [cvs,c]=mk(10,34);
   R(c,4,6,2,26,'#3a3c44');R(c,4,6,1,26,'#5a5c66');R(c,2,30,6,3,'#2a2c34');R(c,3,30,4,1,'#4a4c56');
   R(c,2,1,6,5,'#4a4c56');R(c,3,2,4,3,'#ffe9a0');R(c,3,2,2,1,'#fff8d8');R(c,1,0,8,1,'#2a2c34');outline(cvs,'#101014');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
+/* ---- urban.js: what stands in a street (bench, parked cars, bus shelter) ---- */
+function benchCanvas(){const k='bench';if(UCACHE[k])return UCACHE[k];const [cvs,c]=mk(16,10);
+  R(c,1,0,14,2,'#9a6a3a');R(c,1,3,14,3,'#b07a44');R(c,1,3,14,1,'#c89058');R(c,2,6,2,4,'#3a3a40');R(c,12,6,2,4,'#3a3a40');R(c,1,2,14,1,'#5a3a1e');outline(cvs,'#1a1410');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
+function vehicleCanvas(n,seed){const k='veh'+n+':'+seed;if(UCACHE[k])return UCACHE[k];
+  const W0=n*16,[cvs,c]=mk(W0,22),bus=n>=3,flip=h2(seed,1,77)<.5;
+  if(bus){R(c,1,2,W0-2,16,'#f0c030');R(c,1,2,W0-2,2,'#f8dc70');R(c,1,16,W0-2,2,'#c08820');R(c,3,5,W0-6,6,'#6a8aa0');for(let x=4;x<W0-4;x+=8)R(c,x+6,5,1,6,'#f0c030');R(c,3,5,W0-6,1,'#c0d8e8');
+    R(c,flip?2:W0-9,12,7,4,'#3a3a44');R(c,flip?W0-5:1,7,4,3,'#ffffff');}
+  else{const col=['#c83838','#3858b8','#e8e8e8','#38a070','#808088'][Math.floor(h2(seed,2,77)*5)];
+    R(c,2,6,W0-4,10,col);R(c,6,2,W0-12,5,col);R(c,6,2,W0-12,1,shade(col,1.3));R(c,8,3,W0-16,4,'#7a9ab0');R(c,8,3,W0-16,1,'#d0e4f0');R(c,2,14,W0-4,2,shade(col,.7));
+    R(c,flip?2:W0-5,9,3,2,'#f8f0c0');R(c,flip?W0-5:2,9,3,2,'#e04040')}
+  R(c,4,17,6,4,'#1a1a1e');R(c,W0-10,17,6,4,'#1a1a1e');R(c,6,18,2,2,'#6a6a70');R(c,W0-8,18,2,2,'#6a6a70');
+  outline(cvs,'#101014');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
+function shelterCanvas(){const k='shelter';if(UCACHE[k])return UCACHE[k];const [cvs,c]=mk(32,26);
+  R(c,0,2,32,4,'#3a5a7a');R(c,0,2,32,1,'#6a8aa8');R(c,2,6,1,18,'#3a3c44');R(c,29,6,1,18,'#3a3c44');R(c,3,6,26,10,'#a8c4d8');R(c,3,6,26,1,'#e0f0ff');
+  R(c,4,8,10,3,'#f0f0ea');R(c,5,9,8,1,'#4a4a52');R(c,16,8,12,6,'#e8a030');R(c,17,9,10,1,'#3a3a44');R(c,17,11,6,1,'#3a3a44');
+  R(c,4,17,24,2,'#8a6a3a');R(c,4,19,24,1,'#5a3a1e');R(c,5,20,2,4,'#3a3a40');R(c,25,20,2,4,'#3a3a40');outline(cvs,'#101418');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
+/* ---- nammove.js: the painted town (the houses and shops are pictures, found in art/town by compat.js) ---- */
+{const _b=buildingCanvas;buildingCanvas=function(bw,bh,seed,opt){const town=M&&(M.nmtown||M.world==='f'||(M.world==='k'&&bw===5));if(!town)return _b.apply(this,arguments);
+  const L=['h0','h1','h2','h5','h3','h4','h1','s0','h0','h2','h3'],k=(M.world==='k'||(M.world==='f'&&bw===5)?'s3':typeof (opt&&opt.mural)==='string'?opt.mural:L[Math.abs(seed*7+3)%L.length])+'_'+(bw>=4?5:3);
+  if(NMTC[k])return NMTC[k];const im=NMTI[k];if(!im)return _b.apply(this,arguments);
+  const [cv0,c]=mk(Math.ceil(im.width/2),Math.ceil(im.height/2)+2);c.imageSmoothingEnabled=true;c.drawImage(im,0,0,im.width/2,im.height/2);const [h2c,hx]=mk(cv0.width*2,cv0.height*2);hx.drawImage(im,0,0);cv0._hd2=()=>h2c;return NMTC[k]=cv0}}
 /* ---- state.js: kofke ---- */
 const KY_KOFKE={m:'kofke',es:'pan: +16 newen (4 piwke)',en:'bread: +16 newen (4 hearts)',p:10};
 /* ---- namworld.js ---- */

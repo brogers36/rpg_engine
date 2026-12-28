@@ -19,6 +19,11 @@ const CAM={get x(){return camX},get y(){return camY}},VY=0;Object.defineProperty
    end of a frame, their drawn-art tables (empty: the code that looks in them falls back to drawing by itself), their looks */
 const WALK=new Set(['.',',','"','=','_','P','m','g','p','S','q','k','A','b','@','j','i']),DYN=new Set(),OV=[];
 const walk=(x,y)=>inB(x,y)&&walkable(x,y)&&!entAt(x,y);
+/* the painted houses and shops (the game's NMTI): pictures of this pack, art/town/<name> */
+let KY_TOWNWAIT=0;
+const NMTC={},NMTI=new Proxy({},{get(_,k){const f=NB.art.file(['art','town',String(k)].join('/'));if(!f)return undefined;if(okIm(f))return f.im;
+  if(!f.im._ky){f.im._ky=1;KY_TOWNWAIT++;f.im.addEventListener('load',()=>{if(--KY_TOWNWAIT===0&&mode==='map'&&M)buildLayers()},{once:true})}   // a house still loading is drawn by code for now, and again as its picture when it arrives
+  return undefined}});
 const KCAI={o:{},t:{},s:{},d:{}},KCA_ROCK={},KDG_CAVE={},KDGI={},NMDG={t:{},o:{},d:{}},LOOKS={walker:{}},NMW3={};
 let kySparkles=function(c,cx,cy){},drawChar=function(){},drawObj=function(){},victory=function(){},kyBossQ=function(){return null},grace=0,DCMV=false,KYC=null;
 function nmwFrame(){return null}

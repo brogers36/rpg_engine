@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='d97385e-202612272229';</script>
+<script>window.NB_BUILD='5b7c9e1-202612272255';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.11.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.12.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;

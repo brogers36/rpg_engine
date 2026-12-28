@@ -197,6 +197,25 @@ function kcOverlay(c,cx,cy){const k=M&&M.kc;if(!k||!S)return;
       c.drawImage(KC_SMK,0,0,LW,LH)}}
   if(k.jars){const n=S.flags['kcw:'+CUR]||0;OV.push(()=>txt('Ko × '+n,LW-6,34,'#a8e0f8',11,'right'))}}
 {const _ks=kySparkles;kySparkles=function(c,cx,cy){const r=_ks.apply(this,arguments);try{kcOverlay(c,cx,cy)}catch(e){}return r}}
+/* ---- scripts.js: the stones that are lit in order, and the carved door they open ---- */
+let PZ={n:0,lit:new Set()};
+function pzSolved(){return !!S.flags['pz:'+CUR]}
+function pzOpen(){for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(grid[y][x]==='E')grid[y][x]=M.floor}
+function pzTouch(tx,ty){
+  const k=tx+','+ty,t=M.pz.tiles[k],tot=Object.keys(M.pz.tiles).length;
+  if(pzSolved())return say([L('',t.lab,M.pz.kind==='N'?'La piedra brilla en silencio.':'El brasero sigue encendido.',M.pz.kind==='N'?'The stone glows quietly.':'The brazier keeps burning.')]);
+  if(PZ.lit.has(k))return;
+  if(t.i===PZ.n){PZ.lit.add(k);PZ.n++;sfx('ok');
+    if(PZ.n>=tot){S.flags['pz:'+CUR]=1;sfx('lvl');persist();
+      if(M.pz.done)return M.pz.done();
+      pzOpen();
+      return say([L('',t.lab+'!',M.pz.kind==='N'?'La última piedra se enciende. ¡Se oye cómo se corre una roca!':'El último brasero se enciende. ¡La puerta de piedra se abre!',M.pz.kind==='N'?'The last stone lights up. You hear a rock sliding away!':'The last brazier lights up. The stone door opens!'),praise()])}
+    return say([L('',t.lab,M.pz.kind==='N'?'La piedra se ilumina.':'El brasero se enciende.',M.pz.kind==='N'?'The stone lights up.':'The brazier lights up.')])}
+  PZ.n=0;PZ.lit.clear();sfx('bad');
+  if(S.hm){const d=heroHurt();return say([L('',t.lab,M.pz.kind==='N'?'Las piedras se apagan y te devuelven el golpe (−'+d+'). Ya no hay pistas para un weichafe.':'Los braseros se apagan y te queman (−'+d+'). Ya no hay pistas para un weichafe.',M.pz.kind==='N'?'The stones go dark and strike back (−'+d+'). No more hints for a weichafe.':'The braziers go out and burn you (−'+d+'). No more hints for a weichafe.')])}
+  say([L('',t.lab,M.pz.kind==='N'?'La luz se apaga en todas las piedras. Ese no era el orden.':'Todos los braseros se apagan. Ese no era el orden.',M.pz.kind==='N'?'The light goes out in every stone. That was not the order.':'All the braziers go out. That was not the order.'),
+    M.pz.hint?M.pz.hint:M.pz.kind==='N'?N('Pista: kiñe (1), epu (2), küla (3), meli (4).','Hint: kiñe (1), epu (2), küla (3), meli (4).'):N('Pista: lee la piedra tallada. Kallfü = azul, lig = blanco, kelü = rojo.','Hint: read the carved stone. Kallfü = blue, lig = white, kelü = red.')]);
+}
 /* ---- nammove.js: the skins of this game's own floors ---- */
 KC_SKIN.term={rock(c,X,Y){R(c,X+3,Y+4,10,11,'#2e8a86');R(c,X+3,Y+4,10,2,'#50b0a8')},det(c,X,Y,v){c.save();c.translate(X+8,Y+9);c.rotate(v);R(c,-3,-2,6,4,'#e8e2cc');R(c,-2,-1,3,1,'#c05048');c.restore();R(c,X+3+v%8,Y+4,2,1,'rgba(40,36,40,.5)')}};
 KC_SKIN.pire=KC_SKIN.ifun;
@@ -218,3 +237,13 @@ function konew(x,y,K){
 /* ---- kuystage.js: mürke, and the chest that holds it ---- */
 const KY_MURKE={m:'mürke',es:'harina tostada: Liwen recupera 10 de newen (tú, 4)',en:'toasted flour: Liwen recovers 10 newen (you, 4)',p:12};
 function kyMurkeChest(){S.items.murke=(S.items.murke||0)+2;S.gold+=25;persist();sfx('pick');return say([L('','Mürke','Dos bolsitas de mürke y epu mari kechu (25) ngülliw.','Two little bags of mürke and epu mari kechu (25) ngülliw.')])}
+/* ---- nammove.js: the terminal's floor: its things for rocks, its stops and its boarding gates ---- */
+KCA_ROCK.pire=['pire0','pires','pire1','pire3'];KCA_ROCK.term=['term1','term0','term2','term3'];
+{const _t=TILEX['τ'].draw,SC={};TILEX['τ'].draw=function(c,X,Y,x,y){if(!(M&&M.kc&&M.kc.skin==='term'))return _t.apply(this,arguments);const o=KCAI.o.stop,col=M.kc.wcol[x+','+y]||'#fff';if(!o)return _t.apply(this,arguments);
+  const g=.5+.5*Math.sin(frame/16+x);c.save();c.globalAlpha=.25+.3*g;c.fillStyle=col;c.fillRect(X+1,Y+1,14,14);c.globalAlpha=1;c.strokeStyle=col;c.lineWidth=1.4;c.strokeRect(X+1.5,Y+1.5,13,13);c.restore();
+  let q=SC[col];if(!q){const w=o.im.naturalWidth,h=o.im.naturalHeight,[t,tc]=mk(w,h);tc.drawImage(o.im,0,0);tc.globalCompositeOperation='multiply';tc.fillStyle=col;tc.fillRect(0,0,w,h);tc.globalCompositeOperation='destination-in';tc.drawImage(o.im,0,0);q=SC[col]=t}
+  c.drawImage(q,X+18-o.w/2,Y+8-o.h,o.w,o.h)};
+ const gate=(k)=>{const _d=TILEX[k].draw;TILEX[k].draw=function(c,X,Y,x,y){if(!(M&&M.kc&&M.kc.skin==='term'))return _d.apply(this,arguments);const a=M.kc.arch[x+','+y],on=frame%50<34;
+  for(const q of [X-3,X+14]){R(c,q,Y-10,5,26,'#123c40');R(c,q+1,Y-10,2,25,'#2e9a92');R(c,q+1,Y-10,1,25,'#6ad0c4');R(c,q,Y+14,5,2,'#0c1c20')}
+  R(c,X-4,Y-19,24,10,'#0c1420');R(c,X-3,Y-18,22,8,'#1c2840');R(c,X-4,Y-20,24,1,'#6ad0c4');for(let i=0;i<4;i++)R(c,X-1+i*5,Y-15,3,2,on||i%2?'#ffb040':'#5a3a18');R(c,X+2,Y-8,12,22,'rgba(10,16,30,.45)');R(c,X+2,Y+2,12,1,'#e04a40');
+  if(a&&Math.abs(x-P.x)+Math.abs(y-P.y)<8)OV.push(()=>{txt(a.m,X+8,Y-31,'#ffe8a0',11,'center');txt(S.gloss==='en'?a.en:a.es,X+8,Y-22,'#e8e8f0',9,'center')})}};gate('θ');gate('ϑ')}

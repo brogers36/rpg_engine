@@ -3,9 +3,9 @@
    (the games wrap interact, tryMove, drawMainMarks, loadMap, onStep, victory; here the same things are map data,
    tiles and hooks). This file comes last: by now MAPS holds every map as the game wrote it, floors built.
    ============================================================ */
-/* drawn people: a few of the game's looks borrow another's frames (src/nammove.js NMPFB, src/namd24.js) */
-const KY_PIC={pewenray:'gatherer',rayenp:'childf',dog:'trewa',nuke:'elder2',antuman:'fisher',payllalef:'kona',
-  kimadre:'gatherer',kilikan:'childf',kilemu:'child',kinino:'child',kinina:'childf',kiprofe:'walker',kichaw:'walker',kilam:'kilam'};
+/* drawn people: the people of the stories have their own painted frames (art/people/<look>, from the game's NMPEO);
+   the stray dog borrows the engine's dog, and the lantern bearer is the game's small picture */
+const KY_PIC={dog:'trewa',kilam:'kilam'};
 /* a map in the games' format -> a Nodnarb map. The letters that differ:
      outdoors   tall grass (" there, , here) and a loose rock (# there, o here)
      indoors    the wall of a ruka (% there, W here); the wall of a cave (% there, # here: rock) and its rough floor (‚)
@@ -13,15 +13,19 @@ const KY_PIC={pewenray:'gatherer',rayenp:'childf',dog:'trewa',nuke:'elder2',antu
    In the games bare earth under the snow palette is the snow; here snow is said outright (snow:1), and under the snow
    of the old cordillera bare earth is left as plain ground, so that the white is one piece. */
 const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
+/* a city street (the games' urban maps): sidewalk, asphalt, fenced lawn, bench, parked cars, bus shelter */
+const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
-  const grassy=d.world||d.floor===',';   // the maps whose ground is grass (,) with bare earth (.) on it
-  const rows=d.rows.map((r,y)=>grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
-  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
+  const grassy=!d.urban&&(d.world||d.floor===',');   // the maps whose ground is grass (,) with bare earth (.) on it
+  const rows=d.rows.map((r,y)=>d.urban?r.replace(/[,=Yzco]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
+  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:d.urban?'ς':grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
     edges:d.edges||{},doors:d.doors||{},signs:d.signs||{},chests:{},stairs:{},npcs:[],foes:[],things:[],kc:d.kc,konew:d.konew,
-    region:d.region,stealth:d.stealth,dungeon:d.dungeon,interior:d.interior,bld:d.bld};   // the copied code asks the map these
+    region:d.region,stealth:d.stealth,dungeon:d.dungeon,interior:d.interior,bld:d.bld,pz:d.pz,nmtown:d.nmtown,urban:d.urban,seed:d.seed};
+  /* a way out to a place this pack does not have yet is left out: the edge of the map is then only its edge */
+  for(const T_ of [m.edges,m.doors]){for(const k in T_)if(T_[k]&&T_[k].to&&!MAPS[T_[k].to]){if(T_===m.edges||!Object.isFrozen(T_)){const c=Object.assign({},T_);delete c[k];if(T_===m.edges)m.edges=c;else m.doors=c}}}   // the copied code asks the map these
   if(snow)Object.assign(m,{snow:1,variant:'pukem',sky:'nm1',weather:[['snow',3],['cloud',2]],battle:{bg:'k_snow_mount'}});
-  if(cave)m.battle={bg:'k_cave'};
+  if(cave)m.battle={bg:d.bg==='metro'?'metro':'k_cave'};
   if(d.world)Object.assign(m,{world:d.world,enter:d.enter,zone:(x,y)=>nwZone(x,y,d.world),zones:nwZones(d.world)});
   for(const k in d.chests||{}){const [x,y]=k.split(',').map(Number),what=d.chests[k];m.chests[k]=KY_CHEST[what]||{run:()=>openChest(x,y,what)}}   // a chest the copied code knows how to open
   for(const e of d.ents||[]){
@@ -62,12 +66,19 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
 for(const ch in TILEX)NB.tile(ch,{walk:WALK.has(ch),keepOff:'αβθϑτψδλ'.includes(ch)?1:0,
   live:(c,X,Y,x,y)=>{const t=TILEX[ch];if(ch==='✱'&&kyRock(c,X,Y,x,y))return;if(t.draw)t.draw(c,X,Y,x,y)},act:TILEX[ch].act?(x,y)=>TILEX[ch].act(x,y):undefined});
+/* the stones lit in order (the games' N) and the carved door they open (E): src/scripts.js, src/maplogic.js, src/mapstate.js */
+NB.tile('N',{walk:false,live(c,X,Y,x,y){const k=x+','+y,t=M.pz&&M.pz.tiles[k];if(!t)return;ell(c,X+8,Y+15,6,2,'rgba(0,0,0,.28)');c.drawImage(dynCanvas('N',PZ.lit.has(k)?1:0),X,Y);
+    if(Math.abs(x-P.x)+Math.abs(y-P.y)<7)OV.push(()=>txt(t.lab,X+8,Y-2,'#e0f4ff',12,'center'))},
+  act(x,y){if(M.pz&&M.pz.tiles[x+','+y]){pzTouch(x,y);buildLayers()}}});
+{const KY_E=[N('Una puerta de piedra tallada. No se mueve: algo cerca debe abrirla.','A carved stone door. It will not move: something nearby must open it.')];   // the game's line (src/maplogic.js)
+NB.tile('E',{walk:false,prop:()=>obj('kyE',16,22,c=>{kcDoorPic(c,0,4)}),pdy:-6,act(){say(KY_E)},bump(){if(!P.bump){P.bump=1;say(KY_E)}return true}})}
+NB.on('mapLoaded',id=>{PZ.n=0;PZ.lit.clear();if(!M.pz)return;if(S.flags['pz:'+id]){for(const k in M.pz.tiles)PZ.lit.add(k);pzOpen();buildLayers()}});
 /* a konew door (the game's K): it asks, and opens to the right answer */
 {const ask=(x,y)=>{const k=M.konew&&M.konew[x+','+y];if(k)konew(x,y,k)};
 NB.tile('K',{walk:false,prop:()=>obj('nmKonew',16,22,c=>{kcDoorPic(c,0,4);R(c,4,6,2,2,'#1c1a28');R(c,10,6,2,2,'#1c1a28');R(c,5,12,6,2,'#1c1a28');R(c,6,11,4,1,'#1c1a28')}),pdy:-6,
@@ -84,8 +95,17 @@ NB.on('mapDraw',(c,ox,oy)=>{KYC=c;for(const e of ents){e.fx=e.moving?e.ox+(e.x-e
 {const _m=nwMapOpen;nwMapOpen=function(back){_m.apply(this,arguments);if(active&&active.kind==='nwmap'){active.a=()=>{};active.b=()=>{}}}}
 /* the land of the world: wheat, the houses of the cities (one building for each block of h), street lamps, bridges */
 NB.tile('y',{walk:false,g:'g',paint(c,px,py,x,y){R(c,px,py,16,16,'#c8a03c');for(let i=0;i<16;i+=2){const h=3+Math.floor(h2(x*16+i,y,61)*4);R(c,px+i,py+((i*5+y*3)%6),1,16,'#e2be50');R(c,px+i,py+((i*7+x)%9),1,h,'#f4dc78');R(c,px+i+1,py+((i*3+x*5)%11),1,2,'#a07c28')}}});
-NB.tile('h',{walk:false,block:(x,y,bw,bh)=>{const o=M.bld&&M.bld[x+','+y];return buildingCanvas(bw,bh,x*17+y*5+7,o&&o.door!==undefined?{door:o.door}:{})},drop:2});
+NB.tile('h',{walk:false,block:(x,y,bw,bh)=>{const o=M.bld&&M.bld[x+','+y];return buildingCanvas(bw,bh,x*17+y*5+(M.seed||7),o?{door:o.door,mural:o.mural}:{})},drop:2});
 NB.tile('l',{walk:false,paint(c,px,py){ell(c,px+8,py+15,4,2,'rgba(0,10,20,.3)')},prop:()=>lampCanvas(),pdy:-18});
 NB.tile('b',{walk:true,g:'w',paint(c,px,py){R(c,px,py,16,16,'#7a4e26');for(let i=0;i<16;i+=4){R(c,px,py+i,16,1,'#5a3818');R(c,px,py+i+1,16,1,'#a06a34')}R(c,px,py,1,16,'#4a2e14');R(c,px+15,py,1,16,'#4a2e14')}});
 /* kofke (src/state.js), which the world's hidden places and the wheat fields give */
 NB.addItems({kofke:Object.assign({heal:16},KY_KOFKE)});
+/* the streets of a city (src/urban.js): the slabs of the sidewalk, asphalt with its curb, a fenced lawn, and what stands there */
+NB.tile('ς',{walk:true,g:'f'});
+NB.tile('ä',{walk:true,paint(c,px,py,x,y){R(c,px,py,16,16,'#3c3c46');for(let i=0;i<22;i++){const a=Math.floor(h2(x*16+i,y,71)*16),b=Math.floor(h2(x,y*16+i,72)*16);R(c,px+a,py+b,1,1,i%3?'#4a4a56':'#30303a')}
+  const up=grid[y-1]&&grid[y-1][x],dn=grid[y+1]&&grid[y+1][x];if(up!==undefined&&up!=='ä'&&up!=='ć'){R(c,px,py,16,2,'#9a9aa4');R(c,px,py+2,16,1,'#26262e')}if(dn!==undefined&&dn!=='ä'&&dn!=='ć')R(c,px,py+14,16,2,'#8a8a94')}});
+NB.tile('ÿ',{walk:false,g:'g',paint(c,px,py,x,y){const q=(dx,dy)=>{const r=grid[y+dy],ch=r&&r[x+dx];return ch==='ÿ'||ch==='T'};
+  if(!q(0,-1))R(c,px,py+1,16,1,'#3a3c44');if(!q(0,1)){R(c,px,py+13,16,1,'#3a3c44');for(let i=1;i<16;i+=4)R(c,px+i,py+10,1,5,'#2a2c34')}if(!q(-1,0))R(c,px+1,py,1,16,'#3a3c44');if(!q(1,0))R(c,px+14,py,1,16,'#3a3c44')}});
+NB.tile('ž',{walk:false,paint(c,px,py){ell(c,px+8,py+15,8,2,'rgba(0,10,20,.3)')},prop:()=>benchCanvas(),pdy:4});
+NB.tile('ć',{walk:false,under:'ä',block:(x,y,bw)=>vehicleCanvas(bw,x*31+y*7),drop:0});
+NB.tile('ó',{walk:false,block:()=>shelterCanvas(),drop:0});

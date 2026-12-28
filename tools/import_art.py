@@ -17,6 +17,8 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
                                               frames) and standleft (the frame it stands in)
   --d24foes a,b  art/foes/<id>/battle_<n>@2x, attack_0@2x   Ñampulkafe's painted foes of Dec 24 (namd24data.js)
   --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
+  --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js)
+  --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
   --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
 --list prints every id each source holds, and writes nothing."""
@@ -94,6 +96,21 @@ def main():
                 from PIL import Image;import io,base64;two=Image.open(io.BytesIO(base64.b64decode(v[0].split(',',1)[1]))).size[0]>v[1]*1.5
             except ImportError:two=True
             put(os.path.join(pack,'art','things',k+('@2x' if two else '')+'.png'),v[0]);n+=1
+    # Ñampulkafe's painted people (nampeople.js, namppldata.js NMPEO): down, up, left, four walking frames each (the first is standing)
+    if opt('--nmpeople'):
+        PE={}
+        for fname in ('nampeople.js','namppldata.js'):
+            t=open(os.path.join(src,fname),encoding='utf-8').read()
+            for m in re.finditer(r'NMPEO\s*=\s*|Object\.assign\(NMPEO,\s*',t):PE.update(json.JSONDecoder().raw_decode(t[m.end():])[0])
+        for pid in opt('--nmpeople'):
+            Q=PE.get(pid)
+            if not Q:miss.append('nmpeople:'+pid);continue
+            for dr in ('down','up','left'):
+                for i,u in enumerate(Q.get(dr) or []):put(os.path.join(pack,'art','people',pid,'%s_%d@2x.png'%(dr,i)),u);n+=1
+    # Ñampulkafe's painted houses and shops (namdgart.js NMTOWN), drawn at twice their size: --town all
+    if opt('--town'):
+        t=open(os.path.join(src,'namdgart.js'),encoding='utf-8').read();TW=json.JSONDecoder().raw_decode(t[t.index('NMTOWN=')+7:])[0]
+        for k,u in TW.items():put(os.path.join(pack,'art','town',k+'@2x.png'),u);n+=1
     # a foe's small map picture as a person's single frame: --nmmap foe=person
     for pair in opt('--nmmap'):
         a_,b_=pair.split('=');u=load(src,'namfoe.js','NMFOE').get('mp',{}).get(a_)

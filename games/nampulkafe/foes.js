@@ -68,6 +68,9 @@ for(const id in ET)if(!NB.foes[id]){const E=ET[id],qz=E.boss?kyQuiz(id):[];if(qz
 NB.addQuiz('n1oat',NM_OATHQ.map(q=>({m:q.q.m,es:q.q.es,en:q.q.en,o:q.o,a:q.o.indexOf(q.a)})));
 /* what they give back when they fall: the song in the ice, the words in the cage */
 let last=null;NB.on('battleStart',B=>{last=B});
+/* what the copied chapters do when a fight is won (their wrappers of the games' victory: money a foe took is given back),
+   told who was in the fight the way the games keep it (B.en, each with its kind in t) */
+NB.on('battleWon',()=>{if(!last)return;const keep=B;try{B={en:last.foes.map(f=>{f.t=f.id;return f})};victory();persist()}catch(err){}B=keep});
 NB.on('battleWon',()=>{const fs=last?last.foes:[],n=fs.filter(f=>f.id==='n1ul'&&!f.fled).length,cg=fs.reduce((q,f)=>q+(f.cage||0),0);last=null;if(!n&&!cg)return;
   const ls=[];if(n){const h=3*n;S.hp=Math.min(maxHP(),S.hp+h);ls.push(N('El hielo se quiebra y el canto sale volando. Al pasar te deja su calor (+'+h+').','The ice cracks and the song flies out. As it goes by it leaves you its warmth (+'+h+').'))}
   if(cg){S.sp=Math.min(SPMAX,(S.sp||0)+cg);ls.push(NM_CAGE)}
