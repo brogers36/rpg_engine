@@ -15,6 +15,9 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --nmfoes a,b   art/foes/<id>/battle_<n>.png  from Ñampulkafe's own foes (namfoe.js NMFOE.idl, or NMFOE.en)
   --nmdog id     art/people/<id>/...@2x.png    Ñampulkafe's spirit dog (namart.js NMDOG): down, up, left (its running
                                               frames) and standleft (the frame it stands in)
+  --d24foes a,b  art/foes/<id>/battle_<n>@2x, attack_0@2x   Ñampulkafe's painted foes of Dec 24 (namd24data.js)
+  --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
+  --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
   --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
 --list prints every id each source holds, and writes nothing."""
 import sys,os,re,json,base64
@@ -64,6 +67,38 @@ def main():
         if name in VF:
             for i,u in enumerate(VF[name]):put(os.path.join(pack,'art','vfx',name,'fx_%d@2x.png'%i),u);n+=1
         else:miss.append('vfx:'+name)
+    # Ñampulkafe's painted sheets of Dec 24 (namd24data.js NMD24: its top keys are not quoted)
+    def nmd24():
+        pth=os.path.join(src,'namd24data.js')
+        if not os.path.exists(pth):return {}
+        t=open(pth,encoding='utf-8').read();i=t.index('const NMD24=')+13;D={};dec=json.JSONDecoder()
+        while True:
+            m=re.match(r'\s*(\w+):',t[i:]);k=m.group(1);i+=m.end();v,e=dec.raw_decode(t[i:]);D[k]=v;i+=e
+            if t[i]=='}':break
+            i+=1
+        return D
+    if opt('--d24foes'):
+        E=nmd24().get('E',{})
+        for fid in opt('--d24foes'):
+            fr=E.get('idl2',{}).get(fid)
+            if not fr:miss.append('d24foes:'+fid);continue
+            for i,u in enumerate(fr):put(os.path.join(pack,'art','foes',fid,('attack_0@2x.png' if i==3 and len(fr)==4 else 'battle_%d@2x.png'%i)),u);n+=1
+    # things that stand on a map: --things file.js=a,b,c reads Q.o[name]=[picture,width,height] from one of the game's data files
+    for spec in sys.argv[1:]:
+        if not spec.startswith('--things='):continue
+        fname,names=spec[len('--things='):].split('=');pth=os.path.join(src,fname);t=open(pth,encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
+        for k in names.split(','):
+            v=Q.get('o',{}).get(k)
+            if not v:miss.append('things:'+k);continue
+            try:   # drawn at twice its size on the map? (needs Pillow; without it, taken as twice)
+                from PIL import Image;import io,base64;two=Image.open(io.BytesIO(base64.b64decode(v[0].split(',',1)[1]))).size[0]>v[1]*1.5
+            except ImportError:two=True
+            put(os.path.join(pack,'art','things',k+('@2x' if two else '')+'.png'),v[0]);n+=1
+    # a foe's small map picture as a person's single frame: --nmmap foe=person
+    for pair in opt('--nmmap'):
+        a_,b_=pair.split('=');u=load(src,'namfoe.js','NMFOE').get('mp',{}).get(a_)
+        if not u:miss.append('nmmap:'+a_);continue
+        put(os.path.join(pack,'art','people',b_,'down_0@2x.png'),u);n+=1
     NF=load(src,'namfoe.js','NMFOE')
     for fid in opt('--nmfoes'):
         fr=NF.get('idl',{}).get(fid) or ([NF['en'][fid]] if fid in NF.get('en',{}) else None)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nodnarb: copy Ñampulkafe's prologue and chapter 1 out of the game's source into the pack games/nampulkafe.
    python3 tools/port_nampulkafe.py /path/to/nampulkafe/src
-Writes story.js, caves.js, maps.js, foedata.js, songs.js, worlddata.js, world.js and kachilla.js. Every story function, map definition, floor plan and song
+Writes story.js, caves.js, maps.js, foedata.js, songs.js, worlddata.js, world.js, kachilla.js and kim.js. Every story function, map definition, floor plan and song
 is copied character for character; nothing is retyped. The other files of the pack (game.js, compat.js, port.js,
 foes.js) are written by hand for Nodnarb and are not touched. The game's repository is only read."""
 import re,json,os,subprocess,sys
@@ -75,7 +75,7 @@ M.append('/* ---- namch1.js ---- */\n'+re.search(r"^const NM1OUT=.*$",ch1,re.M).
 for k in ids:
     t=at(ch1,"kyMap('%s',"%k,'call');t=t.replace('MAPS.l_ruka1','KY_RUKA');M.append(t)
 cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
-M.append('/* ---- namcavedata.js: the plans of the two floors of Pire lolo (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
+M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo and of the cellars under the school (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
 M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
 open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
@@ -86,13 +86,11 @@ open(os.path.join(OUT,'songs.js'),'w',encoding='utf-8').write('/* ==============
 
 # ---------------- caves.js ----------------
 kc=rd('kuycaves.js');ui=rd('ui.js');ks=rd('kuystage.js')
-C=['/* ============================================================\n   Ñampulkafe on Nodnarb · the floors of the caves, as the games build them (src/kuycaves.js), and what goes with them\n   Only what Pire lolo uses is here: the builder itself (whole), the echo stones, the slab they move, the konew door.\n   Ice is the engine\'s own tile. Ash, the flood, arches, flames and jars, smoke and threads come with their caves.\n   ============================================================ */\n'+HEAD]
+C=['/* ============================================================\n   Ñampulkafe on Nodnarb · the floors of the caves, as the games build them (src/kuycaves.js), and what goes with them\n   The games\' cave file whole: the builder, and all eight kinds of puzzle with what they say and how they are drawn.\n   port.js gives each of its tiles (the table TILEX) to the engine. Ice is the engine\'s own tile.\n   ============================================================ */\n'+HEAD]
 C.append('/* ---- ui.js ---- */\n'+re.search(r"^const PRAISE=.*$",ui,re.M).group(0)+'\n'+re.search(r"^let praiseI=.*$",ui,re.M).group(0))
-C.append('/* ---- kuycaves.js: the builder ---- */\n'+re.search(r"^const KC_CH=.*$",kc,re.M).group(0)+'\n'+re.search(r"^let KCS=.*$",kc,re.M).group(0)+'\n'+fn(kc,'kcBuild'))
-C.append('/* ---- kuycaves.js: state ---- */\n'+re.search(r"^const kcKey=.*$",kc,re.M).group(0)+'\n'+fn(kc,'kcWater')+'\n'+fn(kc,'kcOpen')+'\n'+fn(kc,'kcApply'))
-C.append('/* ---- kuycaves.js: the echo stones and the slab ---- */\n'+fn(kc,'kcEchoOf')+'\n'+fn(kc,'kcGl')+'\nconst TILEX={};\n'+'\n'.join(at(kc,"TILEX['%s']={"%ch,'block') for ch in 'εηΔ'))
-C.append(fn(kc,'kcDoorPic'))
-rk=grab(kc,kc.index('rock(c,X,Y,v){'),'fn');C.append('/* ---- kuycaves.js KC_SKIN.ifun (Pire lolo wears it: src/nammove.js): its rocks are icicles ---- */\nfunction kcIceRock'+rk[len('rock'):])
+C.append('/* ---- kuycaves.js: the whole file from its first line of code (the Kuyfi caves it would build are not in this pack, and it\n   skips them by itself) ---- */\n'+kc[kc.index('const KC_CH='):].rstrip())
+nmv=rd('nammove.js')
+C.append('/* ---- nammove.js: the skins of this game\'s own floors ---- */\n'+re.search(r"^KC_SKIN\.term=.*$",nmv,re.M).group(0)+'\nKC_SKIN.pire=KC_SKIN.ifun;')
 C.append('/* ---- scripts.js: a konew door ---- */\n'+fn(rd('scripts.js'),'konew'))
 C.append('/* ---- kuystage.js: mürke, and the chest that holds it ---- */\nconst KY_MURKE='+re.search(r"^ITEMS\.murke=(\{.*?\});",ks,re.M).group(1)+';\nfunction kyMurkeChest(){S.items.murke=(S.items.murke||0)+2;S.gold+=25;persist();sfx(\'pick\');return '+at(ks,"say([L('','Mürke','Dos bolsitas",'call')+'}')
 open(os.path.join(OUT,'caves.js'),'w',encoding='utf-8').write('\n'.join(C)+'\n')
@@ -122,7 +120,7 @@ nw=rd('namworld.js');ms=rd('mapstate.js');ub=rd('urban.js')
 a_='/* ---------- building it: no picture of the whole map';b_='/* ---------- the light of each time ---------- */'
 i=nw.index(a_);j=nw.index(b_)
 W=['/* ============================================================\n   Ñampulkafe on Nodnarb · the open world (src/namworld.js)\n   The whole file, as it is, except its own renderer (the part from "building it" to "the light of each time": the\n   ground painted in squares, the trees and houses of each zone and time), which is the engine\'s work here: port.js\n   says the same things to Nodnarb as zones. The places where this file wraps one of the game\'s functions wrap the\n   stand-ins that compat.js gives them.\n   ============================================================ */\n'+HEAD]
-W.append('/* ---- mapstate.js: the palettes of the south, the pampa and the salt flat ---- */\nObject.assign(PALS,{'+',\n  '.join(re.search(k+r":\{[^}]*\}",ms).group(0) for k in ['williche','puelmapu','salar'])+'});')
+W.append('/* ---- mapstate.js: the palettes of the south, the pampa and the salt flat ---- */\nObject.assign(PALS,{'+',\n  '.join(re.search(k+r":\{[^}]*\}",ms).group(0) for k in ['williche','puelmapu','salar','nagche'])+'});')
 W.append('/* ---- urban.js: the houses and lamps of the cities ---- */\n'+re.search(r"^const UPAL=.*?\};",ub,re.M|re.S).group(0)+'\nconst UCACHE={};\n'+fn(ub,'shade')+'\n'+(fn(ub,'facadeShade')+'\n' if re.search(r'^function facadeShade',ub,re.M) else '')+fn(ub,'buildingCanvas')+'\n'+fn(ub,'lampCanvas'))
 W.append('/* ---- state.js: kofke ---- */\nconst KY_KOFKE='+re.search(r"kofke:(\{[^}]*\})",rd('state.js')).group(1)+';')
 W.append('/* ---- namworld.js ---- */\n'+nw[nw.index('const NWE='):i].rstrip()+'\n\n'+nw[j:].rstrip())
@@ -130,4 +128,7 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
+
+# ---------------- the third half: the school, long ago ----------------
+open(os.path.join(OUT,'kim.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Chillkatuwe ruka, the first half of Kimlayay (src/namkim.js, the whole file as it is) */\n'+HEAD+rd('namkim.js'))
 print('written to',OUT,'from commit',commit)

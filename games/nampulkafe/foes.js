@@ -52,12 +52,18 @@ NB.addFoes({
    this gives it the engine's battle to say it to */
 function kyTurn(Bt,f,done){f.t=f.id;f.label=cap(f.def.m);const fx=[],fxe=[],hf=[];let hit=null;
   const took=kyEnemyAct(f,fx,fxe,hf,(e,m,o)=>{hit={m,o}});
+  if(f.t!==f.id&&NB.foes[f.t]){f.id=f.t;f.def=NB.foes[f.t]}   // it has become its other body
   hf.forEach(h=>{try{h()}catch(err){}});if(Bt.shake){Bt.quake=Bt.shake;Bt.shake=0}
   const ls=fx.map((t,i)=>N(t,fxe[i]||t));
   if(hit){const go=()=>blow(Bt,f,hit.m,hit.o.es,hit.o.en,done);if(ls.length)say(ls,go);else go();return true}
   if(ls.length){say(ls,took?done:()=>foeAttack(f,done));return true}
   if(took===true){done();return true}}
-for(const id in ET)if(!NB.foes[id]){const E=ET[id];NB.addFoes({[id]:{m:E.name,pic:id,hp:E.hp,atk:E.atk,def:0,xp:E.xp,gold:E.gold,size:E.bs,fly:E.fly?1:0,turn:kyTurn}})}
+/* a boss's question: the games' kyBossQ gives it by looking at who is in the fight; it is asked here once for each boss,
+   with a fight made up for the asking, and its (two) answers become the engine's pool of questions */
+function kyQuiz(id){const keep=B,out=[];try{B={en:[{t:id}],kyQlast:null};const a=kyBossQ();if(a){out.push(a);B.kyQlast=a.q.es;const b=kyBossQ();if(b&&b!==a)out.push(b)}}catch(err){}B=keep;
+  return out.map(q=>({m:q.q.m,es:q.q.es,en:q.q.en,o:q.o,a:q.o.indexOf(q.a)}))}
+for(const id in ET)if(!NB.foes[id]){const E=ET[id],qz=E.boss?kyQuiz(id):[];if(qz.length)NB.addQuiz(id,qz);
+  NB.addFoes({[id]:{m:E.name,pic:id,hp:E.hp,atk:E.atk,def:0,xp:E.xp,gold:E.gold,size:E.bs,fly:E.fly?1:0,boss:E.boss?1:0,quiz:qz.length?id:undefined,turn:kyTurn}})}
 /* the question that finishes the oath: the two the game asks, in the engine's form */
 NB.addQuiz('n1oat',NM_OATHQ.map(q=>({m:q.q.m,es:q.q.es,en:q.q.en,o:q.o,a:q.o.indexOf(q.a)})));
 /* what they give back when they fall: the song in the ice, the words in the cage */

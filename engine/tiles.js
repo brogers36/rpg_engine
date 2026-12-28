@@ -15,7 +15,7 @@
      o boulder   " bush   R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
      B block   O plate   G gate   L locked door   S stairs   k key
    ============================================================ */
-NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o)};
+NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o);if(o.live)NB.liveTiles=true};
 const tileAt=(x,y)=>inB(x,y)?NB.tiles[grid[y][x]]||NB.tiles['?']:null;
 /* a small object drawn once and kept: obj('name',w,h,c=>{...},outlineColour) */
 function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]=mk(w,h);fn(c);if(shade)cel(cv,shade);if(ol)outline(cv,ol);return PCACHE[key]=cv}
@@ -30,6 +30,7 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
   const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};
+  NB.enterDoor=door;   // any solid tile listed in the map's doors is a way in
   NB.tile('R',{walk:false,g:'g',bump:door});   // a ruka tile listed in the map's doors is its way in, as in the games
   NB.tile('D',{walk:false,g:'g',bump:door});
   NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},

@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='721d695-202612272207';</script>
+<script>window.NB_BUILD='d97385e-202612272229';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.10.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.11.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -993,7 +993,7 @@ function foeCanvas(col,sz,eye,fr,white){
      o boulder   " bush   R ruka (a block of R with its door D in the middle of the bottom row)   F fire   C chest   I sign
      B block   O plate   G gate   L locked door   S stairs   k key
    ============================================================ */
-NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o)};
+NB.tile=(ch,o)=>{NB.tiles[ch]=Object.assign(NB.tiles[ch]||{},o);if(o.live)NB.liveTiles=true};
 const tileAt=(x,y)=>inB(x,y)?NB.tiles[grid[y][x]]||NB.tiles['?']:null;
 /* a small object drawn once and kept: obj('name',w,h,c=>{...},outlineColour) */
 function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]=mk(w,h);fn(c);if(shade)cel(cv,shade);if(ol)outline(cv,ol);return PCACHE[key]=cv}
@@ -1008,6 +1008,7 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
   const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};
+  NB.enterDoor=door;   // any solid tile listed in the map's doors is a way in
   NB.tile('R',{walk:false,g:'g',bump:door});   // a ruka tile listed in the map's doors is its way in, as in the games
   NB.tile('D',{walk:false,g:'g',bump:door});
   NB.tile('F',{walk:false,paint(c,px,py){ell(c,px+8,py+11,9,5,'rgba(255,170,60,.16)');shadow(c,px,py,7,3)},
@@ -1140,7 +1141,7 @@ let CUR=null,M=null,grid=null,ents=[],BGL=null;
 const P={x:1,y:1,ox:1,oy:1,fx:1,fy:1,t:0,moving:false,dir:'down',spd:.125,bump:0};
 const inB=(x,y)=>x>=0&&y>=0&&x<M.w&&y<M.h;
 const walkable=(x,y)=>{const t=tileAt(x,y);return !!(t&&t.walk)};
-const entAt=(x,y,skip)=>ents.find(e=>e!==skip&&!e.gone&&((e.x===x&&e.y===y)||(e.moving&&e.ox===x&&e.oy===y)));
+let entAt=(x,y,skip)=>ents.find(e=>e!==skip&&!e.gone&&((e.x===x&&e.y===y)||(e.moving&&e.ox===x&&e.oy===y)));
 
 function loadMap(id,x,y,dir){
   const d=NB.maps[id];if(!d){console.error('Nodnarb: no map "'+id+'"');return}
@@ -1217,6 +1218,7 @@ function tryMove(d){
   if(e&&(e.solid!==false||e.touch)){if(e.kind==='foe')engage(e);else if(e.touch&&!P.bump){P.bump=1;e.touch(e)}if(e.solid!==false)return}
   const t=tileAt(nx,ny);
   if(t.bump&&t.bump(nx,ny,dx,dy))return;
+  if(!t.walk&&!t.bump&&NB.enterDoor(nx,ny))return;
   P.bump=0;
   if(!t.walk)return;
   TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);
@@ -1304,6 +1306,9 @@ function drawMap(c){
   const wf=Math.floor(frame/24)%3;
   if(CHUNKS)drawSquares(c,ox,oy,wf);
   else{c.drawImage(BGL,ox,oy);if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy)}   // moving water (water tiles only)
+  if(NB.liveTiles){   // live(c,px,py,x,y): a tile that draws itself every frame, flat on the ground (embers, moving ink, a stone that lights up)
+    const x0=Math.max(0,Math.floor(-ox/T)),x1=Math.min(M.w-1,Math.floor((LW-ox)/T)),y0=Math.max(0,Math.floor(-oy/T)-1),y1=Math.min(M.h-1,Math.floor((LH-oy)/T)+1);
+    for(let y=y0;y<=y1;y++){const r=grid[y];for(let x=x0;x<=x1;x++){const t=NB.tiles[r[x]];if(t&&t.live)t.live(c,x*T+ox,y*T+oy,x,y)}}}
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
   const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});

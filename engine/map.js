@@ -26,7 +26,7 @@ let CUR=null,M=null,grid=null,ents=[],BGL=null;
 const P={x:1,y:1,ox:1,oy:1,fx:1,fy:1,t:0,moving:false,dir:'down',spd:.125,bump:0};
 const inB=(x,y)=>x>=0&&y>=0&&x<M.w&&y<M.h;
 const walkable=(x,y)=>{const t=tileAt(x,y);return !!(t&&t.walk)};
-const entAt=(x,y,skip)=>ents.find(e=>e!==skip&&!e.gone&&((e.x===x&&e.y===y)||(e.moving&&e.ox===x&&e.oy===y)));
+let entAt=(x,y,skip)=>ents.find(e=>e!==skip&&!e.gone&&((e.x===x&&e.y===y)||(e.moving&&e.ox===x&&e.oy===y)));
 
 function loadMap(id,x,y,dir){
   const d=NB.maps[id];if(!d){console.error('Nodnarb: no map "'+id+'"');return}
@@ -103,6 +103,7 @@ function tryMove(d){
   if(e&&(e.solid!==false||e.touch)){if(e.kind==='foe')engage(e);else if(e.touch&&!P.bump){P.bump=1;e.touch(e)}if(e.solid!==false)return}
   const t=tileAt(nx,ny);
   if(t.bump&&t.bump(nx,ny,dx,dy))return;
+  if(!t.walk&&!t.bump&&NB.enterDoor(nx,ny))return;
   P.bump=0;
   if(!t.walk)return;
   TRAIL.unshift([P.x,P.y]);TRAIL.length=Math.min(TRAIL.length,8);
@@ -190,6 +191,9 @@ function drawMap(c){
   const wf=Math.floor(frame/24)%3;
   if(CHUNKS)drawSquares(c,ox,oy,wf);
   else{c.drawImage(BGL,ox,oy);if(wf&&WATERF.length)c.drawImage(WATERF[wf-1],ox,oy)}   // moving water (water tiles only)
+  if(NB.liveTiles){   // live(c,px,py,x,y): a tile that draws itself every frame, flat on the ground (embers, moving ink, a stone that lights up)
+    const x0=Math.max(0,Math.floor(-ox/T)),x1=Math.min(M.w-1,Math.floor((LW-ox)/T)),y0=Math.max(0,Math.floor(-oy/T)-1),y1=Math.min(M.h-1,Math.floor((LH-oy)/T)+1);
+    for(let y=y0;y<=y1;y++){const r=grid[y];for(let x=x0;x<=x1;x++){const t=NB.tiles[r[x]];if(t&&t.live)t.live(c,x*T+ox,y*T+oy,x,y)}}}
   const list=[];
   for(const e of ents){if(e.gone)continue;const fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x,fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y;list.push({e,px:fx*T+ox,py:fy*T+oy,base:fy*T+15})}
   const hd=NB.cfg.heroes[S.hero];list.push({e:{look:hd.look,sheet:hd.sheet,pic:hd.pic,dir:P.dir,moving:P.moving},px:P.fx*T+ox,py:P.fy*T+oy,base:P.fy*T+15.5});

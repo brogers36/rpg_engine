@@ -303,6 +303,8 @@ Zones (0.9.0): one big map can be several kinds of land. Give the map `zone:(x,y
 
 Big maps (0.10.0): a map of 2500 tiles or more has no picture of its whole ground. It is painted in squares of 8 by 8 tiles: a square that comes into view is sketched at once (one colour for every 4 by 4 pixels) and then painted properly a few rows each frame, nearest the player first, followed by the squares just out of view; the furthest are forgotten (about 90 are kept). `squares:true` or `squares:false` on a map overrides the size rule, and `paintMs` in `NB.game` is the time spent painting each frame (4 thousandths of a second unless said).
 
+Live tiles and doors (0.11.0): a tile may say `live(c,px,py,x,y)` to draw itself every frame, flat on the ground, after the ground and before people (embers, moving ink, a stone that lights up). A solid tile whose place is listed in the map's `doors` is entered by walking into it, whatever its letter. In a fight a foe's own `turn` may change its body by setting `f.id` and `f.def` to another foe's (the Ñampulkafe pack does this for an oath's second body).
+
 ## 8. State, flags, hooks
 
 `S` is the saved game (plain JSON): `hp, lvl, xp, gold, keys, items, roots, flags, gloss, map, x, y, save`. Use `flag('k')`, `setFlag('k')`, `giveItem('id',n)`, `persist()`. Replace stat rules with `NB.stat.maxHP=()=>...` (also `atk`, `def`, `xpNeed`, `levelUp`).
