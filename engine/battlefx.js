@@ -33,12 +33,12 @@ function speakWord(B,word,targets,hit,done,h){
 /* a foe draws back, rushes at the hero, lands its blow and returns to its place */
 function foeStrike(B,f,dmg,done,m,miss){
   const reach=m.x-26-f.x,up=f.def.fly&&!(f.st.down>0)?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
-  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
+  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');f.rush=1;B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
     B.tween(f,'ox',miss?reach-22:reach,12,'in',()=>{if(off())return done&&done();
       if(miss){B.float(m.x,m.y-48,'…','#a8c8f8');sfx('move')}
       else{B.hitMember(m,dmg);
         B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(m.x-18+k*6,m.y-44+k*8);c.lineTo(m.x+6-k*4,m.y-10-k*6);c.stroke();c.lineWidth=1}})}
-      B.wait(6,()=>{if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
+      B.wait(6,()=>{f.rush=0;if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
 /* the foe's picture as it stands on the stage, on a canvas (for breaking it apart) */
 function foeImage(f){const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic),fr=set&&set.battle&&set.battle[0];
   if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=Math.round(fr.im.naturalWidth*fr.k*k),[cv2,c]=mk(w,sz);if((d.faces||'left')==='left'){c.translate(w,0);c.scale(-1,1)}c.drawImage(fr.im,0,0,w,sz);return cv2}

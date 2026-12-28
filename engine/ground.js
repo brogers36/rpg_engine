@@ -132,10 +132,18 @@ function buildGround(){
       for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=M.w||yy>=M.h)continue;m=Math.min(m,WD[yy][xx]+1)}
       if(m<WD[y][x]){WD[y][x]=m;ch=true}}if(!ch)break}
   for(const r of WD)for(let i=0;i<r.length;i++)if(r[i]===99)r[i]=6;
+  /* zones: each has its palette and may be under snow. Where two meet, the border follows a slow noise, not the tiles */
+  let zp=null,zmix=null;const PLM=PL,SNM=SNOWG;
+  if(M.zone&&M.zones){zp={};for(const k in M.zones){const z=M.zones[k];if(z.pal){applyPal({pal:z.pal});zp[k]={PL,snow:!!z.snow}}else zp[k]={PL:PLM,snow:!!z.snow}}PL=PLM;
+    const ZT=grid.map((r,y)=>r.map((q,x)=>M.zone(x,y)));M._zt=ZT;
+    zmix=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
+  const zset=(x,y)=>{let tx=x>>4,ty=y>>4;if(zmix[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
+    const q=zp[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}};
   const [cv,c]=mk(w,h),id=c.createImageData(w,h),d=id.data;let water=false;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(zp)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
   c.putImageData(id,0,0);GROUND=cv;WATERF=[];
   if(water)for(let f=1;f<3;f++){const [wc,wx]=mk(w,h),wi=wx.createImageData(w,h),wd=wi.data;
     for(let ty=0;ty<M.h;ty++)for(let tx=0;tx<M.w;tx++){if(GT[ty][tx]!=='w')continue;
-      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
-    wx.putImageData(wi,0,0);WATERF.push(wc)}}
+      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(zp)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
+    wx.putImageData(wi,0,0);WATERF.push(wc)}
+  PL=PLM;SNOWG=SNM}

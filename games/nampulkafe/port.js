@@ -4,24 +4,38 @@
    tiles and hooks). This file comes last: by now MAPS holds every map as the game wrote it, floors built.
    ============================================================ */
 /* drawn people: a few of the game's looks borrow another's frames (src/nammove.js NMPFB, src/namd24.js) */
-const KY_PIC={pewenray:'gatherer',rayenp:'childf',dog:'trewa'};
-/* a map in the games' format -> a Nodnarb map. The letters that differ: tall grass (" there, , here), a loose rock outdoors
-   (# there, o here), the wall of a ruka (% there, W here), the wall of a cave (% there, # here: rock), a cave's rough floor (‚) */
+const KY_PIC={pewenray:'gatherer',rayenp:'childf',dog:'trewa',nuke:'elder2',antuman:'fisher',payllalef:'kona'};
+/* a map in the games' format -> a Nodnarb map. The letters that differ:
+     outdoors   tall grass (" there, , here) and a loose rock (# there, o here)
+     indoors    the wall of a ruka (% there, W here); the wall of a cave (% there, # here: rock) and its rough floor (‚)
+     the open world   grass (, there, . here), bare earth (. there, : here), wheat (W there, y here)
+   In the games bare earth under the snow palette is the snow; here snow is said outright (snow:1), and under the snow
+   of the old cordillera bare earth is left as plain ground, so that the white is one piece. */
+const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
-  const rows=d.rows.map(r=>{r=r.replace(/"/g,',');return cave?r.replace(/%/g,'#').replace(/‚/g,'_'):inside?r.replace(/%/g,'W'):r.replace(/#/g,'o')});
-  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:d.floor||'.',song:d.song,pal:cave?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
+  const rows=d.rows.map((r,y)=>d.world?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#').replace(/‚/g,'_'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
+  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:d.world?'.':d.floor||'.',song:d.song,pal:cave?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
     edges:d.edges||{},doors:d.doors||{},signs:d.signs||{},chests:{},stairs:{},npcs:[],foes:[],things:[],kc:d.kc,konew:d.konew};
   if(snow)Object.assign(m,{snow:1,variant:'pukem',sky:'nm1',weather:[['snow',3],['cloud',2]],battle:{bg:'k_snow_mount'}});
   if(cave)m.battle={bg:'k_cave'};
-  for(const k in d.chests||{})m.chests[k]=KY_CHEST[d.chests[k]]||{};
+  if(d.world)Object.assign(m,{world:d.world,enter:d.enter,zone:(x,y)=>nwZone(x,y,d.world),zones:nwZones(d.world)});
+  for(const k in d.chests||{}){const [x,y]=k.split(',').map(Number),what=d.chests[k];m.chests[k]=KY_CHEST[what]||{run:()=>openChest(x,y,what)}}   // a chest the copied code knows how to open
   for(const e of d.ents||[]){
     if(e.kind==='enemy')m.foes.push({x:e.x,y:e.y,party:e.party,pic:e.party[0],wander:e.fixed?0:2,id:e.id,flag:e.flag,mini:e.mini,boss:e.boss,pre:e.pre,song:e.song,then:e.post});
     else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;
       if(e.look==='dog'||e.look==='kallfutrewa')n.cycle=1;if(e.look==='kallfutrewa')n.glow='90,170,255';
-      if(e.flag)n.show=()=>!flag(e.flag);m.npcs.push(n)}}
+      if(e.flag||e.when)n.show=()=>(!e.flag||!flag(e.flag))&&(!e.when||e.when());m.npcs.push(n)}}
   if(d.stairs)rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='S')m.stairs[x+','+y]=d.stairs});
   return m}
+/* the open world: what is different in each kind of land, in each time (the game's NWPAL and nwTree, said as zones).
+   l the lowlands, n the dry north, c the cordillera, p the pampa, w the wet south, u a city */
+function nwZones(e){const Z={};
+  for(const z of 'lncpwu')Z[z]={pal:NWPAL[e][z]||undefined,snow:e==='k'&&z==='c'?1:0,variant:e==='k'&&z==='c'?'pukem':e==='z'?'future':'',
+    tree(x,y){let st=z==='c'?'pewen':z==='w'?(h2(x,y,3)<.6?'mawida':'koyam'):z==='n'?'koyam':(h2(x,y,3)<.55?'koyam':'lafken');
+      if(e==='f'&&z==='l'&&vnoise(x*16,y*16,120,9)>.55)st='mawida';   // the pine plantations of now, all of one kind
+      if(e==='z'&&st!=='pewen')st='koyam';return st}};
+  return Z}
 for(const id in MAPS)NB.addMaps({[id]:kyConvert(id,MAPS[id])});
 
 /* the five rings of the road of the years: things with their own drawing; walking into one, or speaking to it, asks */
@@ -53,3 +67,17 @@ NB.tile('K',{walk:false,prop:()=>obj('nmKonew',16,22,c=>{kcDoorPic(c,0,4);R(c,4,
   act:ask,bump(x,y){if(!P.bump){P.bump=1;ask(x,y)}return true}})}
 /* mürke (src/kuystage.js): in the game it is shared with Liwen; here it is the hero's part of it, +4 */
 NB.addItems({murke:Object.assign({heal:4},KY_MURKE)});
+
+/* ---------- the open world ---------- */
+/* what the game draws over its map (the cracks, the ways in and their names, the arrow to what the dog is after, the
+   closing silence of the wheat fields) and the light of each time */
+NB.on('mapDraw',(c,ox,oy)=>{drawMainMarks(c,-ox,-oy);kyEraTint(c)});
+/* the map of the three times is the game's own screen; the engine only needs to know that it is open */
+{const _m=nwMapOpen;nwMapOpen=function(back){_m.apply(this,arguments);if(active&&active.kind==='nwmap'){active.a=()=>{};active.b=()=>{}}}}
+/* the land of the world: wheat, the houses of the cities (one building for each block of h), street lamps, bridges */
+NB.tile('y',{walk:false,g:'g',paint(c,px,py,x,y){R(c,px,py,16,16,'#c8a03c');for(let i=0;i<16;i+=2){const h=3+Math.floor(h2(x*16+i,y,61)*4);R(c,px+i,py+((i*5+y*3)%6),1,16,'#e2be50');R(c,px+i,py+((i*7+x)%9),1,h,'#f4dc78');R(c,px+i+1,py+((i*3+x*5)%11),1,2,'#a07c28')}}});
+NB.tile('h',{walk:false,block:(x,y,bw,bh)=>buildingCanvas(bw,bh,x*17+y*5+7,{}),drop:2});
+NB.tile('l',{walk:false,paint(c,px,py){ell(c,px+8,py+15,4,2,'rgba(0,10,20,.3)')},prop:()=>lampCanvas(),pdy:-18});
+NB.tile('b',{walk:true,g:'w',paint(c,px,py){R(c,px,py,16,16,'#7a4e26');for(let i=0;i<16;i+=4){R(c,px,py+i,16,1,'#5a3818');R(c,px,py+i+1,16,1,'#a06a34')}R(c,px,py,1,16,'#4a2e14');R(c,px+15,py,1,16,'#4a2e14')}});
+/* kofke (src/state.js), which the world's hidden places and the wheat fields give */
+NB.addItems({kofke:Object.assign({heal:16},KY_KOFKE)});

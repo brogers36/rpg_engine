@@ -47,6 +47,17 @@ NB.addFoes({
       if(f.n%4===0){B.quake=9;blow(B,f,1.2,W.n1oat2[0],W.n1oat2[1],done);return true}
       if(f.n%3===1&&(S.sp||0)<SPMAX){S.sp=(S.sp||0)+1;sfx('heal');B.float(B.hero.x,B.hero.y-48,'+✦','#ffe080');say([N(W.n1oat2[2],W.n1oat2[3])],()=>foeAttack(f,done));return true}}}
 });
+/* every other foe in the games' table ET (the four of the open world): its turn is decided by the game's own kyEnemyAct,
+   copied with its chapter. That function says what happens (a blow of some strength with its words, or only words);
+   this gives it the engine's battle to say it to */
+function kyTurn(Bt,f,done){f.t=f.id;f.label=cap(f.def.m);const fx=[],fxe=[],hf=[];let hit=null;
+  const took=kyEnemyAct(f,fx,fxe,hf,(e,m,o)=>{hit={m,o}});
+  hf.forEach(h=>{try{h()}catch(err){}});if(Bt.shake){Bt.quake=Bt.shake;Bt.shake=0}
+  const ls=fx.map((t,i)=>N(t,fxe[i]||t));
+  if(hit){const go=()=>blow(Bt,f,hit.m,hit.o.es,hit.o.en,done);if(ls.length)say(ls,go);else go();return true}
+  if(ls.length){say(ls,took?done:()=>foeAttack(f,done));return true}
+  if(took===true){done();return true}}
+for(const id in ET)if(!NB.foes[id]){const E=ET[id];NB.addFoes({[id]:{m:E.name,pic:id,hp:E.hp,atk:E.atk,def:0,xp:E.xp,gold:E.gold,size:E.bs,fly:E.fly?1:0,turn:kyTurn}})}
 /* the question that finishes the oath: the two the game asks, in the engine's form */
 NB.addQuiz('n1oat',NM_OATHQ.map(q=>({m:q.q.m,es:q.q.es,en:q.q.en,o:q.o,a:q.o.indexOf(q.a)})));
 /* what they give back when they fall: the song in the ice, the words in the cage */

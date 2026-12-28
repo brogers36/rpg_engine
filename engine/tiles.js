@@ -25,8 +25,8 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('.',{walk:true,g:'g'});NB.tile(',',{walk:true,g:'t'});NB.tile('=',{walk:true,g:'p'});NB.tile(':',{walk:true,g:'s'});
   NB.tile('~',{walk:false,g:'w'});NB.tile('#',{walk:false,g:'r'});NB.tile('_',{walk:true,g:'f'});NB.tile('W',{walk:false,g:'x'});
   NB.tile('T',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+21,11,4,'rgba(0,10,20,.3)')},
-    prop(x,y){const v=Math.floor(h2(x,y,40)*3),st=M.tree||'lafken';return landPic('tree_'+st+'_'+v)||treeCanvas(v,st)},drop:10});
-  NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v)||rockCanvas(v)},drop:1});
+    prop(x,y){const v=Math.floor(h2(x,y,40)*3),z=zoneAt(x,y),zt=z&&z.tree,st=(typeof zt==='function'?zt(x,y):zt)||M.tree||'lafken';return landPic('tree_'+st+'_'+v,x,y)||treeCanvas(v,st)},drop:10});
+  NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v,x,y)||rockCanvas(v)},drop:1});
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
   const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};

@@ -68,7 +68,8 @@ def main():
     for fid in opt('--nmfoes'):
         fr=NF.get('idl',{}).get(fid) or ([NF['en'][fid]] if fid in NF.get('en',{}) else None)
         if not fr:miss.append('nmfoes:'+fid);continue
-        for i,u in enumerate(fr):put(os.path.join(pack,'art','foes',fid,'battle_%d.png'%i),u);n+=1
+        for i,u in enumerate(fr):   # the game's fourth frame is the lunge, not an idle frame (src/render.js)
+            put(os.path.join(pack,'art','foes',fid,('attack_0.png' if i==3 and len(fr)==4 else 'battle_%d.png'%i)),u);n+=1
     for pid in opt('--nmdog'):
         D=load(src,'namart.js','NMDOG')
         if not D:miss.append('nmdog');continue

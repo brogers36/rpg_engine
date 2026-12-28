@@ -299,6 +299,8 @@ On a map: `things:[{x,y,draw(c,px,py,e),touch(e),act(e),solid:false}]` for anyth
 
 Ice (0.8.0): the tile `i` is walked on, and a step onto it goes on in the same direction until something is in the way. Any tile may say `slide:1` for the same, and `keepOff:1` so that people and foes who wander stay off it. A foe on the map with `mini:1` or `flag:'name'` is remembered as beaten, like a boss.
 
+Zones (0.9.0): one big map can be several kinds of land. Give the map `zone:(x,y)=>'name'` and `zones:{name:{pal:'palette', snow:1, variant:'pukem', tree:'pewen' or (x,y)=>'style', battle:{bg:'name'}}}`. The ground of each zone is painted in its palette (and as snow where it says so), trees, rocks and rukas take the zone's art, and a fight uses the zone's backdrop; where two zones meet the border follows a slow noise instead of the tiles. A tile may have `block(x,y,w,h)`: the whole rectangle of that letter is then one object, standing on its bottom edge (a house). `startBattle(party,{bg:'name'})` names the backdrop of one fight. A foe's art may include `attack_<n>`, shown while it rushes at someone. A map this size (100 by 92) is painted whole when entered and takes about a second on a laptop.
+
 ## 8. State, flags, hooks
 
 `S` is the saved game (plain JSON): `hp, lvl, xp, gold, keys, items, roots, flags, gloss, map, x, y, save`. Use `flag('k')`, `setFlag('k')`, `giveItem('id',n)`, `persist()`. Replace stat rules with `NB.stat.maxHP=()=>...` (also `atk`, `def`, `xpNeed`, `levelUp`).

@@ -59,11 +59,15 @@ function buildLayers(){
     if(t.under)flat(NB.tiles[t.under],x,y);
     flat(t,x,y);
     if(t.prop)PROPS.push({x,y,t,base:y*T+15});
+    if(t.block&&!seen[x+','+y]){   // block(x,y,w,h): the whole rectangle of this letter is one object, standing on its bottom edge
+      let bw=1,bh=1;while(inB(x+bw,y)&&grid[y][x+bw]===ch)bw++;while(inB(x,y+bh)&&grid[y+bh][x]===ch)bh++;
+      for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
+      const cb=t.block(x,y,bw,bh);if(cb)PROPS.push({cv:cb,px:x*T+bw*8-cb.width/2,py:(y+bh)*T-cb.height+(t.drop||0),base:(y+bh)*T-2})}
     if((ch==='R'||ch==='D')&&!seen[x+','+y]){   // a ruka: the whole block of R and D tiles is one building
       let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
       while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
       for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
-      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh,x,y);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
       PROPS.push({cv:pic||rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2,smoke:[x*T+rk.smoke[0],y*T+rk.smoke[1]],lit:!!(M.doors&&Object.keys(M.doors).some(k=>{const [dx,dy]=k.split(',').map(Number);return dx>=x&&dx<x+bw&&dy>=y&&dy<y+bh}))})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */

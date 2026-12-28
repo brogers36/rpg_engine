@@ -8,7 +8,19 @@
    foes' own walking frames, the era tint, the ring pictures, the caves' own drawn rock and floor, name suggestions
    when naming the dog.
    ============================================================ */
-const MAPS={},KYROWS={},SPMAX=3,HPQ=4;   // MAPS holds the maps as the games write them; port.js turns them into Nodnarb maps
+const MAPS={},KYROWS={},SPMAX=3,HPQ=4;
+const SONGS=NB.songs,PALS=NB.palettes,SONGSET={},REGLV={},ET={},BG={},NMF={};   // the games' tables: songs and palettes are the engine's own; ET is turned into foes in foes.js
+/* functions of the games' own engine that the copied files wrap. Here each is a stand-in that does nothing by itself; the
+   copied wrappers go round it, and port.js calls the result from the engine's hooks */
+let drawMainMarks=function(c,cx,cy){},kyEraTint=function(c){},wxKey=function(){return null},wxSpawn=function(){},buildBG=function(){return null},
+    openAtlas=function(back){if(back)back()},guideHint=function(){return null},kyEnemyAct=function(){return false};
+const CAM={get x(){return camX},get y(){return camY}},VY=0;Object.defineProperty(window,'VH',{get:()=>LH});   // the games' camera and the top and height of their map view
+const repaintSmall=cv=>cv;   // the games soften small drawings; not carried
+function pop(x,y,t,col){if(B)B.float(B.hero.x,B.hero.y-48,t,col)}
+{const q=document.createElement('div');q.id='qbox';q.style.display='none';$('mbtn').parentElement.appendChild(q)}   // the games' task box: the Mapu button is put beside it
+/* the games name a fight's backdrop by the kind of land; these are the drawn ones the engine shows for each */
+const KY_BGS={mount:'k_snow_mount',field:'k_spring_field',forest:'k_forest_autumn',pampa:'k_pampa_summer',waria:'future',cave:'k_cave'};
+{const _e=startBattle;startBattle=function(p,o){if(o&&o.bg&&KY_BGS[o.bg])o=Object.assign({},o,{bg:KY_BGS[o.bg]});return _e.call(this,p,o)}}   // MAPS holds the maps as the games write them; port.js turns them into Nodnarb maps
 const maxHP=()=>NB.stat.maxHP();
 const kyShuf=shuf,kyAsk3=pickWord,nmBuild=buildWord;
 /* map templates: src/kuyworld.js KYOUT and KYD, and src/maps.js l_ruka1 */

@@ -22,6 +22,10 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(430)
         r=ev('''(t=>{const b=[...document.querySelectorAll('#menu .opt')].find(b=>b.querySelector('.om').textContent.indexOf(t)===0&&!b.disabled);if(!b)return false;b._pd=performance.now();b.onclick();return true})''',text)
         ev('NB.tick(2)');return r
+    def menu_is(text):
+        pg.wait_for_timeout(430)
+        r=ev('''(t=>{const b=[...document.querySelectorAll('#menu .opt')].find(b=>b.querySelector('.om').textContent===t&&!b.disabled);if(!b)return false;b._pd=performance.now();b.onclick();return true})''',text)
+        ev('NB.tick(2)');return r
     def pos():return tuple(ev('[P.x,P.y]'))
     def A():ev('NB.press("A");NB.tick(2)')
     kind=lambda:ev('active?active.kind:""')
@@ -39,6 +43,7 @@ with sync_playwright() as pw:
             ev('held.%s=1;NB.tick(1);held.%s=0'%(d,d))
         ev('NB.tick(9)')
     def face(d):ev('held.%s=1;NB.tick(1);held.%s=0;NB.tick(9)'%(d,d))
+    def tp(x,y):ev('P.x=P.ox=P.fx=%d;P.y=P.oy=P.fy=%d;P.moving=false;NB.tick(2)'%(x,y))   # stand somewhere else on this map, without loading it again
     def nofoes():ev('ents.forEach(e=>{if(e.kind==="foe")e.gone=true})')
     def talk(i):
         """stand beside the person with this id, facing them, and speak"""
@@ -69,13 +74,33 @@ with sync_playwright() as pw:
     ok('he follows from now on, and the waiting dog is gone',ev('S.follow')==['kallfutrewa'] and ev('S.flags.nm_dog')==1 and not ev('!!ents.find(e=>e.id==="nm_dog0")'))
     go('up',4);go('left',2);ev('NB.tick(20)');shot('06_follow')
     ok('he walks one step behind',ev('TRAIL[0]')==[14,5],ev('TRAIL[0]'))
-    face('up');t=clear();ok('a ring whose chapter is not built says so','no está hecho' in t or 'not built' in t,t[:120])
+    face('up');ok('the second ring names its oath, its place and its time',kind()=='menu' and 'Nütramkalayay' in pg.inner_text('#menu .p') and 'hace mucho tiempo' in pg.inner_text('#menu .p'),pg.inner_text('#menu .p')[:90]);menu_click('Mülekayan faw')
     go('right');ev('P.dir="left"');A();t=clear();ok('spoken to before any ring is crossed, he smells nothing yet','no huele nada' in t,t[:100])
-    ok('the task list follows the story',[q['q']['t'] for q in ev('questList().map(x=>({q:{t:x.q.t}}))')][0].startswith('Juramentos'),ev('questList().map(x=>x.q.t)'))
+    names=ev('questList().map(x=>x.q.t)');ok('the task list follows the story','Wallmapu' in names and any(n.startswith('Juramentos') for n in names),names)
     go('left',6);face('up')
-    ok('the first ring asks whether to cross',pos()==(8,5) and kind()=='menu' and 'Kiñe lof, pire mew' in pg.inner_text('#menu .p'),[pos(),kind()]);shot('07_ring')
+    ok('the first ring asks whether to cross',pos()==(8,5) and kind()=='menu' and 'Ülkantulayay' in pg.inner_text('#menu .p'),[pos(),kind()]);shot('07_ring')
     menu_click('Amuayu');ok('crossing shows the tunnel between the times',kind()=='overlay');ev('NB.tick(200)')
-    ok('the ring sets the hero down on the snowy slope',ev('CUR')=='n1_winkul' and pos()==(2,8),[ev('CUR'),pos()])
+    # ---------------- the open world
+    ok('the ring lets the hero out in Wallmapu, long ago, by the crack near the pewen',ev('CUR')=='nw_k' and pos()==(49,36) and ev('M.world')=='k',[ev('CUR'),pos()])
+    ok('the land is a hundred by ninety-two, in zones',ev('[M.w,M.h]')==[100,92] and ev('Object.keys(M.zones).length')==6 and ev('M.zone(53,33)')=='c')
+    pg.wait_for_timeout(800);ev('NB.tick(2)');t=clear();ok('the kuku says what this land is','Fill püle amuaimi.' in t and ev('S.flags.nw_in')==1,t[:80])
+    ev('NB.tick(60)');shot('08_world_k')
+    ok('the Mapu button is on the screen',ev('getComputedStyle($("nwbtn")).display')=='block')
+    go('right',1);clear();ok('coming near a place puts it on the map',ev('S.flags.nw_p_pew')==1 and ev('S.nwAt')=='pew',[ev('S.flags.nw_p_pew'),ev('S.nwAt')])
+    go('left',1);t=clear()
+    ok('stepping on the crack: the dog shows what it is, and it asks which time',kind()=='menu' and 'pone una pata en la grieta' in t and 'La grieta zumba' in pg.inner_text('#menu .p'),[kind(),t[:60]]);shot('09_crack')
+    menu_click('Fantepu');pg.wait_for_timeout(1500);ev('NB.tick(30)')
+    ok('the same place, nowadays',ev('CUR')=='nw_f' and pos()==(49,36) and ev('S.flags.nw_shift')==1 and not ev('!!active'),[ev('CUR'),pos(),ev('active&&active.kind')]);shot('10_world_f')
+    go('right',1);ev('P.dir="left"');A();t=clear();ok('in the world the dog says which way, and in which time','busca «Ülkantulayay»' in t and 'Kuyfi' in t,t[:120])
+    pg.keyboard.press('v');pg.wait_for_timeout(200)
+    ok('V opens the map of the three times',ev('!!$("nwmap")') and ev('document.querySelectorAll("#nwmap .nwt button").length')==4 and kind()=='nwmap',ev('!!$("nwmap")'));shot('11_map')
+    ok('with the ten halves to choose from',ev('document.querySelectorAll("#nwmap .nwl button").length')==10,ev('document.querySelectorAll("#nwmap .nwl button").length'))
+    pg.keyboard.press('Escape');pg.wait_for_timeout(100);ok('and closes again',not ev('!!$("nwmap")') and not ev('!!active'))
+    tp(49,36);ev('onStep()');menu_click('Kuyfi');pg.wait_for_timeout(1500);ev('NB.tick(30)');ok('and back to long ago',ev('CUR')=='nw_k')
+    ev('loadMap("nw_k",18,38);NB.tick(5)');nofoes();ev('P.dir="left"');A();t=clear()
+    ok('a place hidden in time gives what it kept','Lugares escondidos en el tiempo: 1 de 8' in t and ev('S.items.lawen')==3 and ev('walkable(17,38)'),[t[:80],ev('S.items.lawen')]);ev('S.items.lawen=0')
+    ev('loadMap("nw_k",53,35);NB.tick(5)');nofoes();go('up',1)
+    ok('the way in to Pire lof leads to the snowy slope',ev('CUR')=='n1_winkul' and pos()==(2,8) and ev('S.flags.nm_c1_in')==1,[ev('CUR'),pos()])
     pg.wait_for_timeout(700);ev('NB.tick(2)');t=clear();ok('arriving in chapter 1','Kiñe lof, pire mew.' in t,t[:80])
     # ---------------- chapter 1
     ev('NB.tick(60)');shot('08_winkul');ok('the slope is under snow, with winter trees',ev('!!M.snow')and ev('M.variant')=='pukem' and ev('ents.filter(e=>e.kind==="foe").length')==3)
@@ -133,7 +158,6 @@ with sync_playwright() as pw:
             else:break
         return seen
     def push(d):ev('held.%s=1;NB.tick(1);held.%s=0;NB.tick(4)'%(d,d))
-    def tp(x,y):ev('P.x=P.ox=P.fx=%d;P.y=P.oy=P.fy=%d;P.moving=false;NB.tick(2)'%(x,y))   # stand somewhere else on this map, without loading it again
     def again(d):ev('B.over=true;endBattle();NB.tick(5);S.hp=NB.stat.maxHP()');push(d);clear();ev('NB.tick(100)')   # leave the fight and walk into the foe again
     ev('loadMap("n1_kura",15,4);NB.tick(5)');nofoes();go('up',2)
     ok('the cave mouth leads down to Pire lolo',ev('CUR')=='n1_lolo1' and pos()==(1,6),[ev('CUR'),pos()]);ev('NB.tick(40)');shot('14_lolo1');nofoes()
@@ -223,13 +247,39 @@ with sync_playwright() as pw:
         elif ev('mode')=='battle':ev('NB.tick(12)')
         else:break
     ok('a broken trangliñ ül gives its song back',ev('mode')=='map' and 'canto sale volando' in seen,[ev('mode'),seen[-120:]])
-    # ---------------- back through the ring, and the save
+    # ---------------- chapter 2: Kachilla lelfün
     ev('loadMap("n1_winkul",1,8);NB.tick(5)');nofoes();go('left',2)
-    ok('the west end of the slope offers the way back',kind()=='menu' and 'Tripantu rüpü' in pg.inner_text('#menu .p'),[kind(),pos()])
-    menu_click('Wiñotuan');ev('NB.tick(200)');ok('and returns to the road of the years',ev('CUR')=='nm_rupu' and pos()==(8,5),[ev('CUR'),pos()])
+    ok('the west end of the slope opens onto the world',ev('CUR')=='nw_k' and pos()==(53,35),[ev('CUR'),pos()]);nofoes()
+    ev('startBattle(["n2esp","n2tim"],{});NB.tick(100)')
+    ok('out in the dry north a fight has that land behind it',ev('mode')=='battle' and ev('B.opts.bg')=='k_snow_mount',ev('B.opts.bg'))
+    r=ev('(()=>{const f=B.foes[0],hp=S.hp;f.nk=2;NB.rulesets.verbs.foeTurn(B,f,()=>{});NB.tick(90);return [f.nk,S.hp<hp]})()');t=clear()
+    ok('kachuche, by the game\'s own rule: every third turn, all it cannot say',r==[3,True] and 'suelta de golpe todo lo que no puede decir' in t,[r,t[:60]]);ev('NB.tick(30)')
+    r=ev('(()=>{const f=B.foes[1];f.nk=1;S.sp=2;NB.rulesets.verbs.foeTurn(B,f,()=>{});NB.tick(90);return S.sp})()');t=clear()
+    ok('papel wekufü stamps its NO, and a word of newen goes',r==1 and 'estampa un «NO» en la frente (−✦)' in t,[r,t[:60]]);shot('23_worldfoes')
+    ev('B.over=true;endBattle();NB.tick(5);S.hp=NB.stat.maxHP()')
+    ev('loadMap("nw_k",41,39);NB.tick(5)');nofoes();ev('onStep()');t=clear()
+    ok('near the wheat the dog finds an oath with no body','Hay trigo maduro' in t and 'Dungu müten.' in t,t[:80]);ev('NB.tick(40)');shot('24_wheat')
+    talk('nk_ant');t=clear();ok('before the mother has spoken, her son does not answer','No contesta el saludo' in t,t[:60])
+    ev('loadMap("nw_k",41,39);NB.tick(5)');nofoes();talk('nk_nuke');t=clear()
+    ok('the mother gives her words to carry, and the game explains reportative pi',ev('S.flags.nk_1')==1 and 'Küpape.' in t and 'Este pi es reportativo' in t,[ev('S.flags.nk_1'),t[:60]])
+    talk('nk_ant');clear();ok('Antümañ is told what she said',kind()=='menu' and 'Tami ñuke: «Küpape.»' in pg.inner_text('#menu .p'),pg.inner_text('#menu .p')[:60])
+    menu_click('«Küpan» pi tami ñuke.');t=clear();ok('her words must be hers','Ella no vino' in t and kind()=='menu',t[:80])
+    menu_click('«Küpape» pi tami ñuke.');t=clear();ok('«Küpape» pi tami ñuke.',ev('S.flags.nk_2')==1 and 'Amuan.' in t)
+    talk('nk_pay');clear();menu_click('«Amuay» pi tami peñi.');t=clear();ok('his words are given as he said them, not turned round','amuan, «iré»' in t and kind()=='menu',t[:80])
+    menu_click('«Amuan» pi tami peñi.');t=clear();ok('«Amuan» pi tami peñi: both brothers set off',ev('S.flags.nk_3')==1 and ev('!!ents.find(e=>e.id==="nk_ant2")') and not ev('!!ents.find(e=>e.id==="nk_ant")'),ev('S.flags.nk_3'))
+    nofoes();talk('nk_nuke');clear();ok('the gathering begins, and the silence closes in',ev('!!NKQ') and kind()=='menu' and 'Chumleimün?' in pg.inner_text('#menu .p'),[ev('!!NKQ'),kind()]);ev('NB.tick(60)');shot('25_gather')
+    menu_is('Kümelen.');t=clear();ok('an answer that shuts the door is explained','cierra la puerta' in t and kind()=='menu',t[:60])
+    menu_click('Kümelen. Eymi kay?');clear();menu_click('Chem pimi?');clear();menu_click('Ka chem?');clear()
+    ok('the mother undoes the oath',kind()=='menu' and '___ tañi pu püñeñ.' in pg.inner_text('#menu .p'),[kind()])
+    menu_click('Nütramkape');t=clear(60)
+    ok('Nütramkape tañi pu püñeñ: the second half answered',ev('S.flags.nm_h_nut_1')==1 and ev('S.flags.nk_done')==1 and ev('S.items.kofke')==3 and not ev('!!NKQ') and 'Feymew nütramkakey pu che.' in t,[ev('S.flags.nk_done'),t[-80:]])
+    names=ev('questList().map(x=>x.q.t)');ok('two halves of ten',any('2/10' in n for n in names) and 'Kachilla lelfün' in names,names)
+    # ---------------- back to the road of the years, and the save
+    ev('loadMap("nw_k",48,36);NB.tick(5)');nofoes();go('right',1);ok('the crack also leads back to the road of the years',kind()=='menu');menu_click('Tripantu rüpü');pg.wait_for_timeout(1500);ev('NB.tick(30)')
+    ok('and returns there',ev('CUR')=='nm_rupu' and pos()==(16,8),[ev('CUR'),pos()])
     ev('persist()');pg.reload();pg.wait_for_timeout(500);ev('NB.manual=true');pg.click('#bCont');pg.wait_for_timeout(150)
     if ev('active&&active.kind')=='menu':menu_click('1 ·')
-    ev('NB.tick(5)');ok('the save keeps the place, the dog and his name',ev('CUR')=='nm_rupu' and ev('S.follow')==['kallfutrewa'] and ev('S.dogName')=='Pun' and ev('S.piwke')==2,[ev('CUR'),ev('S.dogName')])
+    ev('NB.tick(5)');ok('the save keeps the place, the dog and his name',ev('CUR')=='nm_rupu' and ev('S.follow')==['kallfutrewa'] and ev('S.dogName')=='Pun' and ev('S.flags.nk_done')==1,[ev('CUR'),ev('S.dogName')])
     ok('no errors in the browser console',not errors,errors[:3])
     br.close()
 bad=[n for n,c in checks if not c]

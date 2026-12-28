@@ -115,7 +115,7 @@ function drawBattle(c){
     if(B.intro<6){c.fillStyle='rgba(255,255,255,'+((6-B.intro)/6).toFixed(2)+')';c.fillRect(0,0,LW,LH)}return}
   c.save();if(B.quake>0)c.translate(B.quake%4<2?2:-2,B.quake%3?1:-1);
   if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){
-    const bg=M&&M.battle&&M.battle.bg&&NB.art.file('art/bg/'+M.battle.bg);
+    const zb=zoneAt(P.x,P.y),bn=B.opts.bg||(zb&&zb.battle&&zb.battle.bg)||(M&&M.battle&&M.battle.bg),bg=bn&&NB.art.file('art/bg/'+bn);   // the fight's own backdrop, or the zone's, or the map's
     if(bg&&okIm(bg)){const iw=bg.im.naturalWidth,ih=bg.im.naturalHeight,sw=Math.min(iw,LW*ih/LH);c.drawImage(bg.im,(iw-sw)/2,0,sw,ih,0,0,LW,LH)}   // a painted backdrop, cut to the screen's width
     else c.drawImage(battleBackdrop(gy),0,0)}
   /* stage positions: foes on the left, the hero on the right */
@@ -178,6 +178,7 @@ function drawFoe(c,f,x,y,flip){
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   const set=d.pic&&NB.art.set('foes',d.pic);
   if(set&&set.battle){let fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
+    if(f.rush&&set.attack&&okIm(set.attack[0]))fr=set.attack[0];   // attack_<n>: the picture it rushes in with
     if(f.defK!==undefined&&set.defeat)fr=set.defeat[Math.floor(f.defK)]||fr;
     flip=(d.faces||'left')==='left'?!flip:!!flip;   // drawn foes face left on their sheets; on the stage they face the hero
     if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=fr.im.naturalWidth*fr.k*k,X=Math.round(x-w/2),Y=Math.round(y-sz+2),src=white?whiteOf(fr.im):fr.im;   // drawn sz pixels high, feet on the ground

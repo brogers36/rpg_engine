@@ -13,7 +13,7 @@
 /* Nodnarb: the service worker gives offline play and background updates (engine/sw.js). */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script><!--/PWA-->
-<script>window.NB_BUILD='18ad109-202612271553';</script>
+<script>window.NB_BUILD='1ca189c-202612271927';</script>
 <title>Nodnarb · demo</title>
 <meta name="claude:search" content="A small retro top-down role-playing game that shows what the Nodnarb 2D engine does. You walk a village, a road and a cave, talk to people, push stone blocks onto plates, and win turn-based battles by joining a verb root and an ending. Pixel-art look in the style of 16-bit console RPGs; plays with keyboard or touch.">
 <style>
@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:#0d0b10;color:#f4ecd8;font-family:ui-m
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.8.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.9.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
@@ -843,13 +843,21 @@ function buildGround(){
       for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=M.w||yy>=M.h)continue;m=Math.min(m,WD[yy][xx]+1)}
       if(m<WD[y][x]){WD[y][x]=m;ch=true}}if(!ch)break}
   for(const r of WD)for(let i=0;i<r.length;i++)if(r[i]===99)r[i]=6;
+  /* zones: each has its palette and may be under snow. Where two meet, the border follows a slow noise, not the tiles */
+  let zp=null,zmix=null;const PLM=PL,SNM=SNOWG;
+  if(M.zone&&M.zones){zp={};for(const k in M.zones){const z=M.zones[k];if(z.pal){applyPal({pal:z.pal});zp[k]={PL,snow:!!z.snow}}else zp[k]={PL:PLM,snow:!!z.snow}}PL=PLM;
+    const ZT=grid.map((r,y)=>r.map((q,x)=>M.zone(x,y)));M._zt=ZT;
+    zmix=ZT.map((r,y)=>r.map((z,x)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=(ZT[y+j]||[])[x+i];if(q!==undefined&&q!==z)return true}return false}))}
+  const zset=(x,y)=>{let tx=x>>4,ty=y>>4;if(zmix[ty][tx]){tx=clamp(Math.floor((x+(vnoise(x,y,26,83)-.5)*30)/16),0,M.w-1);ty=clamp(Math.floor((y+(vnoise(x,y,26,84)-.5)*30)/16),0,M.h-1)}
+    const q=zp[M._zt[ty][tx]];if(q){PL=q.PL;SNOWG=q.snow}else{PL=PLM;SNOWG=SNM}};
   const [cv,c]=mk(w,h),id=c.createImageData(w,h),d=id.data;let water=false;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(zp)zset(x,y);const col=gpix(x,y,0),i=(y*w+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=255;if(!water&&GT[y>>4][x>>4]==='w')water=true}
   c.putImageData(id,0,0);GROUND=cv;WATERF=[];
   if(water)for(let f=1;f<3;f++){const [wc,wx]=mk(w,h),wi=wx.createImageData(w,h),wd=wi.data;
     for(let ty=0;ty<M.h;ty++)for(let tx=0;tx<M.w;tx++){if(GT[ty][tx]!=='w')continue;
-      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
-    wx.putImageData(wi,0,0);WATERF.push(wc)}}
+      for(let y=ty*16;y<ty*16+16;y++)for(let x=tx*16;x<tx*16+16;x++){if(zp)zset(x,y);const col=gpix(x,y,f),i=(y*w+x)*4;wd[i]=col[0];wd[i+1]=col[1];wd[i+2]=col[2];wd[i+3]=255}}
+    wx.putImageData(wi,0,0);WATERF.push(wc)}
+  PL=PLM;SNOWG=SNM}
 
 /* ============================================================
    NODNARB · art
@@ -869,6 +877,7 @@ NB.art={imgs:{},sheets:{},
    the engine finds them by name, with nothing to register.
      art/people/<id>/<dir>_<n>.png     a person's frames: dir is down, up, left (right is left mirrored unless given),
                                        battle (the battle pose), stand<dir> (standing still, if not step 0).
+     art/foes/<id>/attack_<n>.png      a foe's picture while it rushes at someone (battle_<n> are its idle frames)
                                        Used by pic:'<id>' on a hero or a person.
      art/foes/<id>/battle_<n>.png      a foe's battle frames (one is enough); <dir>_<n> for walking on the map
      art/land/<key>.png                things on the land: tree_<style>_<0-2>, rock_<0-1>, ruka_<w>x<h>, bush_<n>;
@@ -918,7 +927,10 @@ function drawActor(c,e,px,py){
   const s2=personSprite(e.look,e.dir||'down',e.moving?step%4:0,false,e.tn,e.ey,e.hr);
   if(!e.ghost)ell(c,px+9,py+15,7,2.4,'rgba(0,10,20,.3)');c.drawImage(s2,px-1,py+16-s2.height)}
 /* a picture of something on the land, if the pack has one (else null and the engine draws its own) */
-function landPic(key){const v=M&&M.variant;return (v&&NB.art.file('art/land/'+key+'@'+v))||NB.art.file('art/land/'+key)}
+/* zones: a big map can be several kinds of land. M.zone(x,y) names the zone of a tile and M.zones[name] says what is
+   different there: {pal:'palette', snow:1, variant:'pukem', tree:'pewen' or (x,y)=>'style', battle:{bg:'name'}} */
+const zoneAt=(x,y)=>(M&&M.zone&&M.zones&&M.zones[M.zone(x,y)])||null;
+function landPic(key,x,y){const z=x===undefined?null:zoneAt(x,y),v=z&&z.variant!==undefined?z.variant:M&&M.variant;return (v&&NB.art.file('art/land/'+key+'@'+v))||NB.art.file('art/land/'+key)}
 /* the engine's stand-in foe, any size: a hooded shadow with ragged hem, cel-shaded and outlined */
 function foeCanvas(col,sz,eye,fr,white){
   const key='foe'+col+sz+(eye||'')+fr+(white?'w':'');if(PCACHE[key])return PCACHE[key];
@@ -961,8 +973,8 @@ function obj(key,w,h,fn,ol,shade){if(PCACHE[key])return PCACHE[key];const [cv,c]
   NB.tile('.',{walk:true,g:'g'});NB.tile(',',{walk:true,g:'t'});NB.tile('=',{walk:true,g:'p'});NB.tile(':',{walk:true,g:'s'});
   NB.tile('~',{walk:false,g:'w'});NB.tile('#',{walk:false,g:'r'});NB.tile('_',{walk:true,g:'f'});NB.tile('W',{walk:false,g:'x'});
   NB.tile('T',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+21,11,4,'rgba(0,10,20,.3)')},
-    prop(x,y){const v=Math.floor(h2(x,y,40)*3),st=M.tree||'lafken';return landPic('tree_'+st+'_'+v)||treeCanvas(v,st)},drop:10});
-  NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v)||rockCanvas(v)},drop:1});
+    prop(x,y){const v=Math.floor(h2(x,y,40)*3),z=zoneAt(x,y),zt=z&&z.tree,st=(typeof zt==='function'?zt(x,y):zt)||M.tree||'lafken';return landPic('tree_'+st+'_'+v,x,y)||treeCanvas(v,st)},drop:10});
+  NB.tile('o',{walk:false,paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.3)')},prop(x,y){const v=Math.floor(h2(x,y,41)*2);return landPic('rock_'+v,x,y)||rockCanvas(v)},drop:1});
   NB.tile('"',{walk:false,g:'g',paint(c,px,py){ell(c,px+8,py+14,8,3,'rgba(0,10,20,.26)')},prop(x,y){const v=Math.floor(h2(x,y,42)*2);return landPic('bush_'+v)||obj('bush'+v,18,16,c=>{ell(c,9,10,8,5.5,'#1a4a1e');ell(c,8,8.5,6.6,4.6,'#286a26');ell(c,6.5,7,3.6,2.6,'#3e8a30');
       for(let i=0;i<9;i++)R(c,2+Math.floor(h2(i,v,61)*14),4+Math.floor(h2(i,v,62)*8),1,1,h2(i,v,63)<.5?'#68ae42':'#0e2e14');if(v)for(const [a,b] of [[5,7],[11,9],[8,5]])R(c,a,b,2,2,'#5a2a7a')},'#0c200c')},drop:1});
   const door=(x,y)=>{const d=M.doors&&M.doors[x+','+y];if(!d)return false;if(d.req&&!flag(d.req)){if(!P.bump){P.bump=1;say(d.reqMsg)}return true}sfx('door');loadMap(d.to,d.x,d.y,d.dir);return true};
@@ -1131,11 +1143,15 @@ function buildLayers(){
     if(t.under)flat(NB.tiles[t.under],x,y);
     flat(t,x,y);
     if(t.prop)PROPS.push({x,y,t,base:y*T+15});
+    if(t.block&&!seen[x+','+y]){   // block(x,y,w,h): the whole rectangle of this letter is one object, standing on its bottom edge
+      let bw=1,bh=1;while(inB(x+bw,y)&&grid[y][x+bw]===ch)bw++;while(inB(x,y+bh)&&grid[y+bh][x]===ch)bh++;
+      for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
+      const cb=t.block(x,y,bw,bh);if(cb)PROPS.push({cv:cb,px:x*T+bw*8-cb.width/2,py:(y+bh)*T-cb.height+(t.drop||0),base:(y+bh)*T-2})}
     if((ch==='R'||ch==='D')&&!seen[x+','+y]){   // a ruka: the whole block of R and D tiles is one building
       let bw=1,bh=1;const isR=(a,b)=>inB(a,b)&&(grid[b][a]==='R'||grid[b][a]==='D');
       while(isR(x+bw,y))bw++;while(isR(x,y+bh))bh++;
       for(let b=0;b<bh;b++)for(let a=0;a<bw;a++)seen[(x+a)+','+(y+b)]=1;
-      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
+      const rk=rukaCanvas(bw,bh),pic=landPic('ruka_'+bw+'x'+bh,x,y);g.fillStyle='rgba(0,10,20,.28)';g.fillRect(x*T+2,(y+bh)*T-3,bw*T-2,4);
       PROPS.push({cv:pic||rk.cvs,px:x*T-rk.ox,py:y*T-rk.oy,base:(y+bh)*T-2,smoke:[x*T+rk.smoke[0],y*T+rk.smoke[1]],lit:!!(M.doors&&Object.keys(M.doors).some(k=>{const [dx,dy]=k.split(',').map(Number);return dx>=x&&dx<x+bw&&dy>=y&&dy<y+bh}))})}}
   for(const k in NB.tiles){const t=NB.tiles[k];if(t.img&&!NB.art.ready(t.img.src)){const im=NB.art.img(t.img.src);if(!im._nb){im._nb=1;im.addEventListener('load',()=>{if(M)buildLayers()})}}}}
 /* change one tile; keep=true makes the change permanent (saved) */
@@ -1386,7 +1402,7 @@ function drawBattle(c){
     if(B.intro<6){c.fillStyle='rgba(255,255,255,'+((6-B.intro)/6).toFixed(2)+')';c.fillRect(0,0,LW,LH)}return}
   c.save();if(B.quake>0)c.translate(B.quake%4<2?2:-2,B.quake%3?1:-1);
   if(!(NB.cfg.battleBg&&NB.cfg.battleBg(c,B,gy)===true)){
-    const bg=M&&M.battle&&M.battle.bg&&NB.art.file('art/bg/'+M.battle.bg);
+    const zb=zoneAt(P.x,P.y),bn=B.opts.bg||(zb&&zb.battle&&zb.battle.bg)||(M&&M.battle&&M.battle.bg),bg=bn&&NB.art.file('art/bg/'+bn);   // the fight's own backdrop, or the zone's, or the map's
     if(bg&&okIm(bg)){const iw=bg.im.naturalWidth,ih=bg.im.naturalHeight,sw=Math.min(iw,LW*ih/LH);c.drawImage(bg.im,(iw-sw)/2,0,sw,ih,0,0,LW,LH)}   // a painted backdrop, cut to the screen's width
     else c.drawImage(battleBackdrop(gy),0,0)}
   /* stage positions: foes on the left, the hero on the right */
@@ -1449,6 +1465,7 @@ function drawFoe(c,f,x,y,flip){
   if(d.draw){d.draw(c,x,y,B.t,f);return}
   const set=d.pic&&NB.art.set('foes',d.pic);
   if(set&&set.battle){let fr=set.battle[Math.floor((B.t+f.i*7)/14)%set.battle.length]||set.battle[0];
+    if(f.rush&&set.attack&&okIm(set.attack[0]))fr=set.attack[0];   // attack_<n>: the picture it rushes in with
     if(f.defK!==undefined&&set.defeat)fr=set.defeat[Math.floor(f.defK)]||fr;
     flip=(d.faces||'left')==='left'?!flip:!!flip;   // drawn foes face left on their sheets; on the stage they face the hero
     if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=fr.im.naturalWidth*fr.k*k,X=Math.round(x-w/2),Y=Math.round(y-sz+2),src=white?whiteOf(fr.im):fr.im;   // drawn sz pixels high, feet on the ground
@@ -1519,12 +1536,12 @@ function speakWord(B,word,targets,hit,done,h){
 /* a foe draws back, rushes at the hero, lands its blow and returns to its place */
 function foeStrike(B,f,dmg,done,m,miss){
   const reach=m.x-26-f.x,up=f.def.fly&&!(f.st.down>0)?-14:-6,off=()=>f.dead||B.over;   // a foe beaten in mid-rush does not land its blow
-  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
+  B.tween(f,'ox',-7,8,'out',()=>{if(off())return done&&done();sfx('step');f.rush=1;B.tween(f,'oy',up+(m.y-f.y)*.6,6,'out',()=>{if(!f.dead)B.tween(f,'oy',0,12,'in')});
     B.tween(f,'ox',miss?reach-22:reach,12,'in',()=>{if(off())return done&&done();
       if(miss){B.float(m.x,m.y-48,'…','#a8c8f8');sfx('move')}
       else{B.hitMember(m,dmg);
         B.fx.push({t:0,n:10,draw(c){const k=this.t/this.n;c.strokeStyle='rgba(255,255,255,'+(1-k).toFixed(2)+')';c.lineWidth=2;c.beginPath();c.moveTo(m.x-18+k*6,m.y-44+k*8);c.lineTo(m.x+6-k*4,m.y-10-k*6);c.stroke();c.lineWidth=1}})}
-      B.wait(6,()=>{if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
+      B.wait(6,()=>{f.rush=0;if(f.dead)return done&&done();B.tween(f,'ox',0,16,'io',done)})})})}
 /* the foe's picture as it stands on the stage, on a canvas (for breaking it apart) */
 function foeImage(f){const d=f.def,sz=d.size||28,set=d.pic&&NB.art.set('foes',d.pic),fr=set&&set.battle&&set.battle[0];
   if(okIm(fr)){const k=sz/(fr.im.naturalHeight*fr.k),w=Math.round(fr.im.naturalWidth*fr.k*k),[cv2,c]=mk(w,sz);if((d.faces||'left')==='left'){c.translate(w,0);c.scale(-1,1)}c.drawImage(fr.im,0,0,w,sz);return cv2}

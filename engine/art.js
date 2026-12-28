@@ -16,6 +16,7 @@ NB.art={imgs:{},sheets:{},
    the engine finds them by name, with nothing to register.
      art/people/<id>/<dir>_<n>.png     a person's frames: dir is down, up, left (right is left mirrored unless given),
                                        battle (the battle pose), stand<dir> (standing still, if not step 0).
+     art/foes/<id>/attack_<n>.png      a foe's picture while it rushes at someone (battle_<n> are its idle frames)
                                        Used by pic:'<id>' on a hero or a person.
      art/foes/<id>/battle_<n>.png      a foe's battle frames (one is enough); <dir>_<n> for walking on the map
      art/land/<key>.png                things on the land: tree_<style>_<0-2>, rock_<0-1>, ruka_<w>x<h>, bush_<n>;
@@ -65,7 +66,10 @@ function drawActor(c,e,px,py){
   const s2=personSprite(e.look,e.dir||'down',e.moving?step%4:0,false,e.tn,e.ey,e.hr);
   if(!e.ghost)ell(c,px+9,py+15,7,2.4,'rgba(0,10,20,.3)');c.drawImage(s2,px-1,py+16-s2.height)}
 /* a picture of something on the land, if the pack has one (else null and the engine draws its own) */
-function landPic(key){const v=M&&M.variant;return (v&&NB.art.file('art/land/'+key+'@'+v))||NB.art.file('art/land/'+key)}
+/* zones: a big map can be several kinds of land. M.zone(x,y) names the zone of a tile and M.zones[name] says what is
+   different there: {pal:'palette', snow:1, variant:'pukem', tree:'pewen' or (x,y)=>'style', battle:{bg:'name'}} */
+const zoneAt=(x,y)=>(M&&M.zone&&M.zones&&M.zones[M.zone(x,y)])||null;
+function landPic(key,x,y){const z=x===undefined?null:zoneAt(x,y),v=z&&z.variant!==undefined?z.variant:M&&M.variant;return (v&&NB.art.file('art/land/'+key+'@'+v))||NB.art.file('art/land/'+key)}
 /* the engine's stand-in foe, any size: a hooded shadow with ragged hem, cel-shaded and outlined */
 function foeCanvas(col,sz,eye,fr,white){
   const key='foe'+col+sz+(eye||'')+fr+(white?'w':'');if(PCACHE[key])return PCACHE[key];

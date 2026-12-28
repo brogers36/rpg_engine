@@ -3,7 +3,6 @@
    ============================================================ */
 /* Copied character for character from Ñampulkafe (brogers36/nampulkafe, commit 068464d) by a script; the few places
    where a line had to change for Nodnarb are listed at the top of compat.js. No Mapudungun here is new. */
-const SONGS=NB.songs,SONGSET={};   // the games' names for the song table and the per-region sets
 (function(){
   const j=a=>a.join(' | '),rep=(s,n)=>Array(n).fill(s).join(' | '),S=o=>mkSong(o);
   /* the papay's song: 16 bars of six, E minor pentatonic with one low turn */

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nodnarb: copy Ñampulkafe's prologue and chapter 1 out of the game's source into the pack games/nampulkafe.
    python3 tools/port_nampulkafe.py /path/to/nampulkafe/src
-Writes story.js, caves.js, maps.js, foedata.js and songs.js. Every story function, map definition, floor plan and song
+Writes story.js, caves.js, maps.js, foedata.js, songs.js, worlddata.js, world.js and kachilla.js. Every story function, map definition, floor plan and song
 is copied character for character; nothing is retyped. The other files of the pack (game.js, compat.js, port.js,
 foes.js) are written by hand for Nodnarb and are not touched. The game's repository is only read."""
 import re,json,os,subprocess,sys
@@ -81,7 +81,7 @@ open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
 # ---------------- songs.js ----------------
 i=mus.index('(function(){');j=mus.index('\n})();',i)+len('\n})();')
-open(os.path.join(OUT,'songs.js'),'w',encoding='utf-8').write('/* ============================================================\n   Ñampulkafe on Nodnarb · the music of the road of the years and of chapter 1 (src/nammusic.js)\n   ============================================================ */\n'+HEAD+'const SONGS=NB.songs,SONGSET={};   // the games\' names for the song table and the per-region sets\n'+mus[i:j]+'\n')
+open(os.path.join(OUT,'songs.js'),'w',encoding='utf-8').write('/* ============================================================\n   Ñampulkafe on Nodnarb · the music of the road of the years and of chapter 1 (src/nammusic.js)\n   ============================================================ */\n'+HEAD+mus[i:j]+'\n')
 
 
 # ---------------- caves.js ----------------
@@ -115,4 +115,19 @@ F.append('/* the words in the cage come back */\nconst NM_CAGE='+at(ch1,"N('La j
 F.append('/* the oath\'s question is the oath itself (the game\'s kyBossQ) */\nconst NM_OATHQ='+at(ch1,"[{q:{m:'___',es:'Pewenray juró",'list')+';')
 F.append(fn(ch1,'nmToll'))
 open(os.path.join(OUT,'foedata.js'),'w',encoding='utf-8').write('\n'.join(F)+'\n')
+
+# ---------------- the open world ----------------
+open(os.path.join(OUT,'worlddata.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the three maps of the open world, its zones and its places (src/namworldrows.js, as it is;\n   the game makes it with tools/nam_world.py) */\n'+rd('namworldrows.js'))
+nw=rd('namworld.js');ms=rd('mapstate.js');ub=rd('urban.js')
+a_='/* ---------- building it: no picture of the whole map';b_='/* ---------- the light of each time ---------- */'
+i=nw.index(a_);j=nw.index(b_)
+W=['/* ============================================================\n   Ñampulkafe on Nodnarb · the open world (src/namworld.js)\n   The whole file, as it is, except its own renderer (the part from "building it" to "the light of each time": the\n   ground painted in squares, the trees and houses of each zone and time), which is the engine\'s work here: port.js\n   says the same things to Nodnarb as zones. The places where this file wraps one of the game\'s functions wrap the\n   stand-ins that compat.js gives them.\n   ============================================================ */\n'+HEAD]
+W.append('/* ---- mapstate.js: the palettes of the south, the pampa and the salt flat ---- */\nObject.assign(PALS,{'+',\n  '.join(re.search(k+r":\{[^}]*\}",ms).group(0) for k in ['williche','puelmapu','salar'])+'});')
+W.append('/* ---- urban.js: the houses and lamps of the cities ---- */\n'+re.search(r"^const UPAL=.*?\};",ub,re.M|re.S).group(0)+'\nconst UCACHE={};\n'+fn(ub,'shade')+'\n'+(fn(ub,'facadeShade')+'\n' if re.search(r'^function facadeShade',ub,re.M) else '')+fn(ub,'buildingCanvas')+'\n'+fn(ub,'lampCanvas'))
+W.append('/* ---- state.js: kofke ---- */\nconst KY_KOFKE='+re.search(r"kofke:(\{[^}]*\})",rd('state.js')).group(1)+';')
+W.append('/* ---- namworld.js ---- */\n'+nw[nw.index('const NWE='):i].rstrip()+'\n\n'+nw[j:].rstrip())
+open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
+
+# ---------------- chapter 2: Kachilla lelfün ----------------
+open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
 print('written to',OUT,'from commit',commit)
