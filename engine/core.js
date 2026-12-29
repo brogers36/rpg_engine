@@ -4,7 +4,7 @@
    Drawn from the engine that grew inside Kewün Newen, Kuyfi Mapu and Ñampulkafe (src/core1.js, state.js).
    Rule of the engine: nothing in engine/ names a place, a person, a word or an enemy of any game.
    ============================================================ */
-const NB={version:'0.17.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
+const NB={version:'0.18.0',cfg:null,maps:{},roots:{},foes:{},items:{},songs:{},strings:{},rulesets:{},hooks:{},tiles:{}};
 const T=16,LH=224;let LW=256,W=512,H=448;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;

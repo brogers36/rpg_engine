@@ -17,7 +17,7 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
                                               frames) and standleft (the frame it stands in)
   --d24foes a,b  art/foes/<id>/battle_<n>@2x, attack_0@2x   Ñampulkafe's painted foes of Dec 24 (namd24data.js)
   --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
-  --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js)
+  --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js, namlastdata.js)
   --qpeople=file.js=a,b  --qbg=file.js=a,b   a chapter's own people and paintings (its data file's tables p and b)
   --qtile=file.js=cub:0   art/tiles/<skin>_<n>    a painted floor or wall of a place (a data file's table t)
   --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
@@ -93,7 +93,7 @@ def main():
         if not spec.startswith('--things='):continue
         fname,names=spec[len('--things='):].split('=');pth=os.path.join(src,fname);t=open(pth,encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
         for k in names.split(','):
-            v=Q.get('o',{}).get(k)
+            v=Q.get('o',{}).get(k) or Q.get('d',{}).get(k)   # a thing, or a door of a place (table d)
             if not v:miss.append('things:'+k);continue
             try:   # drawn at twice its size on the map? (needs Pillow; without it, taken as twice)
                 from PIL import Image;import io,base64;two=Image.open(io.BytesIO(base64.b64decode(v[0].split(',',1)[1]))).size[0]>v[1]*1.5
@@ -102,7 +102,7 @@ def main():
     # Ñampulkafe's painted people (nampeople.js, namppldata.js NMPEO): down, up, left, four walking frames each (the first is standing)
     if opt('--nmpeople'):
         PE={}
-        for fname in ('nampeople.js','namppldata.js'):
+        for fname in ('nampeople.js','namppldata.js','namlastdata.js'):
             t=open(os.path.join(src,fname),encoding='utf-8').read()
             for m in re.finditer(r'NMPEO\s*=\s*|Object\.assign\(NMPEO,\s*',t):PE.update(json.JSONDecoder().raw_decode(t[m.end():])[0])
         for pid in opt('--nmpeople'):

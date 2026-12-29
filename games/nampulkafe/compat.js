@@ -12,7 +12,8 @@ const MAPS={},KYROWS={},SPMAX=3,HPQ=4;
 const SONGS=NB.songs,PALS=NB.palettes,SONGSET={},REGLV={},ET={},BG={},NMF={};   // the games' tables: songs and palettes are the engine's own; ET is turned into foes in foes.js
 /* functions of the games' own engine that the copied files wrap. Here each is a stand-in that does nothing by itself; the
    copied wrappers go round it, and port.js calls the result from the engine's hooks */
-let drawMainMarks=function(c,cx,cy){},kyEraTint=function(c){},wxKey=function(){return null},wxSpawn=function(){},buildBG=function(){return null},
+let KYBB=0;let drawMainMarks=function(c,cx,cy){},kyEraTint=function(c){},wxKey=function(){return null},wxSpawn=function(){},buildBG=function(){if(!KYBB)return null;const cv=document.createElement('canvas');cv.width=LW;cv.height=LH;return cv},   /* the games' fight backdrop: nothing, except when port.js asks a chapter that paints its own (Viña under the sea) */
+  
     openAtlas=function(back){if(back)back()},guideHint=function(){return null},kyEnemyAct=function(){return false};
 const CAM={get x(){return camX},get y(){return camY}},VY=0;Object.defineProperty(window,'VH',{get:()=>LH});   // the games' camera and the top and height of their map view
 /* the same, for the caves' own file and for the school: what the games walk on, what they write over the map at the
@@ -39,8 +40,9 @@ const NMTC={},NMTI=new Proxy({},{get(_,k){const f=NB.art.file(['art','town',Stri
   if(!f.im._ky){f.im._ky=1;KY_TOWNWAIT++;f.im.addEventListener('load',()=>{if(--KY_TOWNWAIT===0&&mode==='map'&&M)buildLayers()},{once:true})}   // a house still loading is drawn by code for now, and again as its picture when it arrives
   return undefined}});
 const KCAI={o:{},t:{},s:{},d:{}},KCA_ROCK={},KDG_CAVE={},KDGI={},NMDG={t:{},o:{},d:{}},LOOKS={walker:{}},NMW3={};
-/* the painted floor of the deck (the games' KCAI.t.cub): a picture of this pack, art/tiles/cub_0 */
-Object.defineProperty(KCAI.t,'cub',{enumerable:true,get(){const f=NB.art.file(['art','tiles','cub_0'].join('/'));return f&&okIm(f)?[f.im]:undefined}});
+/* the painted floors the copied chapters draw with themselves (the games' KCAI.t.<skin>[0]: the deck of the flying city, the
+   planks of the pier, the bottom of the sea behind its fights): pictures of this pack, art/tiles/<skin>_0 */
+for(const k of ['cub','mue','mar','anc'])Object.defineProperty(KCAI.t,k,{enumerable:true,get(){const f=NB.art.file(['art','tiles',k+'_0'].join('/'));return f&&okIm(f)?[f.im]:undefined}});
 let kySparkles=function(c,cx,cy){},drawChar=function(){},drawObj=function(){},victory=function(){},kyBossQ=function(){return null},grace=0,DCMV=false,KYC=null;
 function nmwFrame(){return null}
 function epos(e){return {x:e.x||0,y:(e.y||0)-30}}

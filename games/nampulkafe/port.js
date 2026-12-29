@@ -17,11 +17,12 @@ const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 /* where the fights happen under the ground, by chapter: the game's painted backdrops (src/namthings.js, its key()) */
 const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva',nm7:'nm_pozo',nm8:'nm_archivo',nm10:'nm_motor'};   // nm7: the chapter's own painting (src/namtem.js)
 const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó','w':'ŵ'};
+const KY_DECK={co_waria:1,vi_muelle:1};   // places whose ground is a picture their chapter paints: the deck in the air, the pier over the sea
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
   const grassy=!d.urban&&(d.world||d.floor===',');   // the maps whose ground is grass (,) with bare earth (.) on it
-  const KW=Math.max(...d.rows.map(r=>[...r].length)),rows=d.rows.map(r=>r+(d.floor||'.').repeat(KW-[...r].length)).map((r,y)=>id==='co_waria'?r.replace(/[~_]/g,ch=>ch==='~'?'å':'đ'):d.urban?r.replace(/[,=Yzcow]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
-  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:id==='co_waria'?'đ':d.urban?'ς':grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
+  const KW=Math.max(...d.rows.map(r=>[...r].length)),rows=d.rows.map(r=>r+(d.floor||'.').repeat(KW-[...r].length)).map((r,y)=>KY_DECK[id]?r.replace(/[~_]/g,ch=>ch==='~'?'å':'đ'):d.urban?r.replace(/[,=Yzcow]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
+  const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:KY_DECK[id]?'đ':d.urban?'ς':grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
     edges:d.edges||{},doors:d.doors||{},signs:d.signs||{},chests:{},stairs:{},npcs:[],foes:[],things:[],kc:d.kc,konew:d.konew,
     region:d.region,stealth:d.stealth,dungeon:d.dungeon,interior:d.interior,bld:d.bld,pz:d.pz,nmtown:d.nmtown,urban:d.urban,seed:d.seed};
   /* a way out to a place this pack does not have yet is left out: the edge of the map is then only its edge */
@@ -71,7 +72,7 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile','arc0','arc1','arc2','fu_cuna','maq0','maq1','maq2','maq3','maq4','co_belt'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile','arc0','arc1','arc2','fu_cuna','maq0','maq1','maq2','maq3','maq4','co_belt','vi_caracol','mar0','mar1','mar2','mar3','mar4'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
@@ -141,3 +142,9 @@ function kyDeck(c,X,Y,x,y){if(KYDK===KYF)return;KYDK=KYF;let g=null;try{g=hdGrou
   for(const k in M.stairs||{}){const [sx,sy]=k.split(',').map(Number);NB.tiles.S.paint(c,mx+sx*16,my+sy*16,sx,sy)}}
 NB.tile('å',{walk:false,paint(c,px,py){R(c,px,py,16,16,'#23482c')},live:kyDeck});
 NB.tile('đ',{walk:true,g:'f',live:kyDeck});
+/* a door of a place the copied code draws from the games' KDGI: a picture of this pack */
+Object.defineProperty(KDGI,'mar_doorK',{enumerable:true,get(){const f=NB.art.file(['art','things','mar_doorK'].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+/* under the sea of Viña the place where the fights happen is painted by the chapter's own code (src/namvi.js wraps buildBG):
+   the engine asks for it here and draws it in place of a backdrop picture */
+{const _bb=NB.cfg.battleBg;NB.cfg.battleBg=function(c,B_,gy){if(M&&M.region==='nm9'&&M.dungeon){let cv=null;KYBB=1;try{cv=buildBG()}catch(err){}KYBB=0;const hd=cv&&cv._hd2&&cv._hd2();if(hd){c.drawImage(hd,0,0,LW,LH);return true}}return _bb?_bb.apply(this,arguments):false}}
+NB.on('mapLoaded',()=>{if(M&&M.region==='nm9'&&M.dungeon){KCAI.t.mar;KCAI.t.anc}});   // ask for the two floor pictures on the way in, so that they are there by the first fight
