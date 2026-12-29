@@ -30,7 +30,7 @@ function startBattle(party,opts){
     tween(o,k,to,fr,ease,cb){this.tw.push({o,k,a:o[k],b:to,t:0,n:Math.max(1,fr),ease:ease||'io',cb})},
     hitFoe(f,d){d=Math.max(0,Math.round(d));f.hp=Math.max(0,f.hp-d);f.flash=14;f.shake=10;this.float(f.x,f.y-(f.def.size||28),d,'#ffe48a');sfx('hit');
       f.ox=-5;this.tween(f,'ox',0,10,'out');hitSparks(this,f.x,f.y-(f.def.size||28)/2,'#fff0b0',8);if(d>=f.max*.3)this.quake=10;
-      if(f.hp<=0){if(f.def.quiz&&NB.quizzes[f.def.quiz]&&!f.quizOK){f.stag=true;sfx('block')}else foeDefeat(this,f)}},   // a boss with a question staggers instead of falling
+      if(f.hp<=0){if((f.def.finish||f.def.quiz&&NB.quizzes[f.def.quiz])&&!f.quizOK){f.stag=true;sfx('block')}else foeDefeat(this,f)}},   // a boss with a question staggers instead of falling
     /* blows on the hero's side: hitHero strikes the hero, hitMember any of the party */
     hitHero(d){this.hitMember(this.party[0],d)},
     hitMember(m,d){d=Math.max(0,Math.round(d));m.hp=Math.max(0,m.hp-d);m.flash=14;m.pose='hurt';m.poseT=26;m.ox=6;this.tween(m,'ox',0,14,'out');
@@ -73,6 +73,8 @@ function foeAttack(f,done){let a=f.def.atk||3;if(f.st.weak>0){f.st.weak--;a=Math
    stops, and one review question decides it. Right: it falls. Wrong: it straightens and regains 30% (the games' rule). */
 NB.quizzes={};NB.addQuiz=(pool,list)=>{NB.quizzes[pool]=(NB.quizzes[pool]||[]).concat(list)};
 function stagCheck(next){const f=B&&B.foes.find(x=>x.stag&&!x.dead);if(!f||B.over)return next();
+  /* a foe with a way of its own to be finished (foe.finish(B,foe,right,wrong)): the game decides; right, it falls; wrong, the fight goes on */
+  if(f.def.finish)return f.def.finish(B,f,()=>{f.quizOK=true;f.stag=false;foeDefeat(B,f);B.settle(6,next)},()=>{f.stag=false;next()});
   const pool=NB.quizzes[f.def.quiz],Q=pool[rnd(pool.length)],name=f.def.m||G(f.def),li=Math.max(0,NB.cfg.langs.indexOf(S.gloss||LANG));
   const txt=o=>Array.isArray(o)?(o[li]||o[0]):o;
   say([TL('quizIntro',name),TL('quizAsk')],()=>{

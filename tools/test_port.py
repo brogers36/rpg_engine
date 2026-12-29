@@ -1034,9 +1034,120 @@ with sync_playwright() as pw:
     # ---------------- back to the road of the years, and the save
     ev('loadMap("nw_k",48,36);NB.tick(5)');nofoes();go('right',1);ok('the crack also leads back to the road of the years',kind()=='menu');menu_click('Tripantu rüpü');pg.wait_for_timeout(1500);ev('NB.tick(30)')
     ok('and returns there',ev('CUR')=='nm_rupu' and pos()==(16,8),[ev('CUR'),pos()])
+    # ---------------- the end: the kimün chillka, the five readings, the way home
+    def until(cond,n=120,step=100):
+        for _ in range(n):
+            if cond():return True
+            pg.wait_for_timeout(step);ev('NB.tick(3)')
+        return False
+    until(lambda:kind()=='say' and 'Las diez mitades' in text(),80);t=clear()
+    ok('with the ten halves together the kuku sings of a book: the kimün chillka, at the foot of a pewen, in three times',ev('S.flags.fn_tell')==1 and 'Kimün chillka.' in t,t[:80])
+    ev('loadMap("nw_z",56,40);NB.tick(5)');nofoes();talk('fn_pw0');t=clear();ok('very far ahead the pewen has a closed mouth in its bark: nothing to keep in there yet','Una boca cerrada en la corteza' in t and 'muy atrás: Kuyfi' in t,t[:60])
+    ev('loadMap("nw_f",56,40);NB.tick(5)');nofoes();talk('fn_pw0');t=clear();ok('nowadays there is something in the hollow, and it is not finished','En el hueco hay algo' in t,t[:60])
+    ev('loadMap("nw_k",56,40);NB.tick(5)');nofoes();ev('NB.tick(30)');shot('106_ayun');ok('long ago Ayün is weaving under the young pewen, and has her own picture',ev('!!ents.find(e=>e.id==="fn_ayu")') and ev('(()=>{const s=NB.art.set("people","fn_ayu");return !!(s&&s.down)})()'))
+    talk('fn_ayu');t=clear();ok('Ayün does not speak; what she weaves is a cover','Ayün...' in t and kind()=='menu',[t[:40],kind()])
+    build('wirintuku','an');t=clear();ok('wirintukuan leaves her out: all of us, -aiñ','ella se queda afuera' in t,t[:50])
+    build('wirintuku','aiñ');t=clear();ok('Wirintukuaiñ. She leaves the cover in the hollow',ev('S.flags.fn_1')==1 and 'Wirintukuaiñ.' in t and 'Tañi chuchu.' in t and not ev('!!ents.find(e=>e.id==="fn_ayu")'),t[:60])
+    ev('loadMap("nw_f",56,40);NB.tick(5)');nofoes();talk('fn_pw0');t=clear();ok('the kuku sewed in the pages and left a note: you will write','Ayün dewmay. Iñche elfiñ faw. Eymi wirintukuaimi.' in t and kind()=='menu',[t[-60:],kind()])
+    menu_click('Dewman.');t=clear();ok('Dewman: that is what Ayün did','Ayün dewmay' in t,t[:50])
+    menu_click('Wirintukuan.');t=clear();ok('Wirintukuan. The bark closes over the book again',ev('S.flags.fn_2')==1 and 'Wirintukuan.' in t,t[:50])
+    ev('loadMap("nw_z",56,40);NB.tick(5)');nofoes();talk('fn_pw0');t=clear();ok('the immense pewen has heard "no" for three hundred years: a wish',kind()=='menu',kind())
+    build('nüla','kilpe');t=clear();ok('-ki-l-pe: the mouth presses tighter','se aprieta más' in t,t[:50])
+    build('nüla','pe');t=clear();shift('fn_rupu')
+    ok('Nülape! the kimün chillka: Ayün\'s cover, Liwen\'s pages; and the road of the years',ev('S.flags.fn_book')==1 and 'Nülape!' in t and 'Kimün chillka' in t and ev('CUR')=='fn_rupu' and pos()==(16,11),[ev('CUR'),pos(),t[:50]])
+    until(lambda:kind()=='say',40);t=clear();ok('the road is full of people, and the kuku says: write, wanderer',ev('S.flags.fn_arr')==1 and 'Wirintukunge, ñampulkafe.' in t,t[-70:])
+    ev('NB.tick(40)');shot('107_road_full')
+    ok('the ten who answered stand under the five rings, two by two, each with a picture',ev('NM_OATHS.every(O=>[0,1].every(j=>{const e=ents.find(q=>q.id==="fn_"+O.k+j);return e&&NB.art.set("people",FNH[O.k][j][0])}))') and ev('M.song')=='nmFin0',ev('ents.map(e=>e.id).join()')[:90])
+    talk('fn_ulk0');t=clear();ok('Pewenray: my daughter sings','Mi hija canta' in t,t[:50])
+    talk('fn_fire');t=clear();ok('someone has lit a fire in the middle of nowhere','Alguien prendió fuego' in t,t[:50])
+    ok('the lectern is the game\'s own picture: the stand with the open book on it',ev('(()=>{const q=KCAI.o.fn_desk;return !!(q&&q.im&&q.w>10)})()'))
+    FNB='''(()=>{const lab=(m,v)=>(m==='tañi'||m==='ka'||/ /.test(m))?m:(m===v?m+'-':'-'+m),bt=t=>[...document.querySelectorAll('#fnb .bank button')].find(b=>!b.disabled&&b.textContent===t);
+      window.fnbPut=(m,v)=>{const b=bt(lab(m,v));if(!b)return false;b.click();return true};window.fnbK=t=>{const b=[...document.querySelectorAll('#fnb .bank button.k')].find(b=>b.textContent.indexOf(t)===0);if(!b)return false;b.click();return true};
+      window.fnbMsg=()=>(document.querySelector('#fnb .msg')||{}).textContent||'';window.fnbOn=()=>{const o=document.getElementById('fnb');return !!o&&o.style.display==='flex'};return 1})()'''
+    ev(FNB)
+    def write(i,first=False):
+        O=ev('(i=>({k:NM_OATHS[i].k,o:NM_OATHS[i].o,v:NM_OATHS[i].v,a:NM_OATHS[i].a}))',i);n=ev('fnOrd().length')
+        talk('fn_desk');clear();ok('the lectern asks which one to write: %d/5'%n,kind()=='menu' and ('Kimün chillka · %d/5'%n) in pg.inner_text('#menu .p'),[kind()])
+        menu_click(O['o']);pg.wait_for_timeout(60);q=ev('(([i,n])=>fnLines(NM_OATHS[i],Math.min(n,3)))',[i,n]);ok('the book opens on the screen with two facing pages',ev('fnbOn()') and ev('document.querySelectorAll("#fnb .pg").length')==2)
+        if first:
+            ev('(v=>fnbPut("pe",v))',O['v']);ok('a piece out of order is not taken: begin with the root','Empieza por la raíz' in ev('fnbMsg()'),ev('fnbMsg()'))
+        if n>=4:
+            ok('the fifth page is written without help: a box to type in',ev('!!document.querySelector("#fnb .bank input")'))
+            ev('(()=>{document.querySelector("#fnb .bank input").value="x";return 1})()');ev('fnbK("Escribir")');ok('not quite: the root, "not", later, they','No es eso todavía' in ev('fnbMsg()'),ev('fnbMsg()'))
+            ev('(w=>{document.querySelector("#fnb .bank input").value=w;return 1})',''.join(q['a'][:4]));ev('fnbK("Escribir")');ok('typed right, the oath is written','lo que lo deshace' in ev('fnbMsg()'),ev('fnbMsg()'))
+            ev('fnbK("Dame las piezas")')
+        else:
+            for m in q['a']:ev('(([m,v])=>fnbPut(m,v))',[m,O['v']])
+            ok('the oath is on the left page, and now what undoes it','lo que lo deshace' in ev('fnbMsg()'),ev('fnbMsg()'))
+        for m in q['b']:ev('(([m,v])=>fnbPut(m,v))',[m,O['v']])
+        ok('the ink dries all at once','La tinta se seca' in ev('fnbMsg()'),ev('fnbMsg()'))
+        if first:shot('108_book')
+        ev('fnbK("Dar vuelta")');ev('NB.tick(3)');t=clear(60)
+        ok(O['o']+' and '+O['a']+' are in the book, and the two who answered say their halves',ev('fnOrd().length')==n+1 and ev('fnOrd()[%d]'%n)==O['k'] and not ev('fnbOn()') and O['a'] in t,[ev('fnOrd()'),t[:60]])
+        return t
+    write(0,True);write(1);write(2);write(3);t=write(4)
+    ok('the book is full, and so is he: Fütra Ngoymalchefe rises behind the lectern. Make the book speak!',ev('S.flags.fn_open')==1 and 'Dungulayay.' in t and 'Dungulnge ti chillka!' in t and ev('CUR')=='fn_rupu' and pos()==(16,9),[ev('S.flags.fn_open'),pos(),t[-60:]])
+    ok('he stands in the middle of the road, and the lectern is gone',ev('!!ents.find(e=>e.id==="fn_ngo")') and not ev('!!ents.find(e=>e.id==="fn_desk")'))
+    def page(st,wrong=False):
+        O=ev('(st=>{const O=fnO(fnOrd()[st]);return {k:O.k,o:O.o,a:O.a,l:nmHalfLine(O,1),x:nmHalfLine(NM_OATHS.find(q=>q!==O),1)}})',st)
+        until(lambda:kind()=='say' and ('Página %d de 5'%(st+1)) in text(),60);t=clear();until(lambda:ev('mode')=='battle',40);ev('NB.tick(100)')
+        ok('page %d of 5: the form of %s, on the grey road under the five rings'%(st+1,O['o']),ev('mode')=='battle' and ev('B.foes[0].id')=='nz'+str(['ulk','nut','kim','win','tuk'].index(O['k'])) and ev('(()=>{KYBB=1;const cv=buildBG();KYBB=0;const h=cv&&cv._hd2&&cv._hd2();return !!h&&h.width===LW*2})()'),[ev('mode'),t[:50]])
+        if st==0:shot('109_fn_page1')
+        def stagger():
+            ev('B.foes[0].hp=1;S.hp=NB.stat.maxHP()');win('Se tambalea');clear();return kind()=='menu' and 'Chem piley?' in pg.inner_text('#menu .p')
+        if wrong:
+            ok('his strength runs out and he does not fall: he staggers, and is to be read',stagger(),kind())
+            if menu_click(O['x']):
+                t=clear();ok('the wrong page: he is not wearing that one, and straightens','No lleva puesto ese' in t and ev('mode')=='battle' and ev('B.foes[0].hp')>1,[t[:50],ev('B.foes[0].hp')])
+                stagger()
+            menu_click(O['l']);t=clear();ok('the right page, and then the facing page',kind()=='menu',kind())
+            menu_click(O['o']+' tañi');t=clear();ok('reading him his own oath feeds him','Eso lo alimenta' in t and ev('mode')=='battle' and ev('B.foes[0].hp')>1,[t[:50],ev('B.foes[0].hp')])
+        ok('he staggers',stagger(),kind());menu_click(O['l']);clear();menu_click(O['a']+' tañi');t=''
+        for _ in range(300):
+            k=kind()
+            if k=='say':t+=text()+'\n';pg.wait_for_timeout(20);A()
+            elif k=='menu' and ev('mode')!='battle':break
+            ev('NB.tick(12)')
+        ok('read out loud, with its answer, the form falls, and the two who answered stand up behind you (%d/5)'%(st+1),ev('S.flags.fn_st')==st+1 and 'Lo lees en voz alta' in t and O['a']+'!' in t and ev('mode')=='map',[ev('S.flags.fn_st'),ev('mode'),t[-80:]])
+        return t
+    for st in range(4):
+        page(st,st==0);ok('do you turn the page?',kind()=='menu' and 'May!' in pg.inner_text('#menu'),kind());menu_click('May!')
+    t=page(4)
+    ok('nothing left to put on: a little fog, and everyone is looking at you','No le queda nada que ponerse' in t and kind()=='menu',[t[-60:],kind()])
+    build('dungu','pe');t=clear();ok('dungupe was already said, by the kuku: all of us, -aiñ','Eso ya lo dijo tu kuku' in t,t[:50])
+    build('dungu','aiñ');t=clear();shift('fn_rupu2')
+    ok('Dunguaiñ. It is only a cloud, and it begins to rain',ev('S.flags.fn_free')==1 and 'Tromü müten.' in t and ev('CUR')=='fn_rupu2',[ev('S.flags.fn_free'),ev('CUR'),t[:50]])
+    until(lambda:kind()=='say' and 'lluvia' in text(),60);t=clear();until(lambda:kind()=='say',80);t+=clear()
+    ok('after the rain a ring lights up that was never lit, and the kuku comes out of it',ev('S.flags.fn_kuku')==1 and 'Ka pewiyu.' in t and 'Eymi kay?' in t and ev('!!ents.find(e=>e.id==="fn_kuku")'),[ev('S.flags.fn_kuku'),t[-60:]])
+    ok('the last page is the player\'s: a box to write in',ev('fnbOn()') and ev('!!document.querySelector("#fnb textarea")'));ev('NB.tick(20)');shot('110_own_page')
+    ev('fnbK("Dejarlo")');ok('left empty, the kuku waits','Tu kuku espera' in ev('fnbMsg()'),ev('fnbMsg()'))
+    ev('(()=>{[...document.querySelectorAll("#fnb .bank button")].find(b=>!b.classList.contains("k")).click();return 1})()');own=ev('document.querySelector("#fnb textarea").value');ev('fnbK("Dejarlo")');ev('NB.tick(3)')
+    ok('one of the lines the game offers is tapped, and it is kept as the player\'s page',len(own)>3 and ev('S.fnOwn')==own and ev('S.flags.fn_own')==1,[own,ev('S.fnOwn')])
+    t=clear();ok('the kuku: let\'s go home, the two of us','Amutuayu.' in t,t[:60])
+    seen=[];lines=0
+    for _ in range(900):
+        c_=ev('CUR')
+        if c_ not in seen:seen.append(c_)
+        if c_=='fn_lof':break
+        if kind()=='say':lines+=1;pg.wait_for_timeout(20);A()
+        else:pg.wait_for_timeout(100)
+        ev('NB.tick(3)')
+    ok('the way home passes through each of the ten houses, as it is now, with one line for each',seen[1:]==ev('FNGO.map(g=>g[0])')+['fn_lof'] and lines==10,[seen,lines])
+    until(lambda:kind()=='say',60);t=clear();ok('home, the lof where it all began: Akutuiyu','Akutuiyu.' in t and ev('CUR')=='fn_lof',t[:60])
+    ok('the names at the end go by over the sea',ev('!!document.getElementById("fncr")'));pg.wait_for_timeout(1700);ev('NB.tick(3)');shot('111_credits');g0=ev('S.gold');ev('active.a()');pg.wait_for_timeout(1000);ev('NB.tick(5)')
+    ok('and then the game stays open: it is written, and read out loud',ev('S.flags.nm_end')==1 and ev('S.gold')==g0+300 and not ev('!!document.getElementById("fncr")') and ev('CUR')=='fn_lof' and pos()==(16,8),[ev('S.flags.nm_end'),ev('S.gold')-g0,pos()])
+    until(lambda:kind()=='say',30);t=clear();ok('Ñampulkafe stays open','Ñampulkafe queda abierto' in t,t[:60]);ev('NB.tick(40)');shot('112_lof')
+    ok('the lof is made from the rows of the first game\'s lof',ev('[M.w,M.h]')==[34,16] and ev('KYROWS.fn_lof.join("")')==ev('MAPS.lof.rows.join("")'))
+    talk('fn_k2');t=clear();ok('the kuku: what do you have to do tomorrow?','Chem küdaw nieimi wüle?' in t,t[:50])
+    talk('fn_c2');t=clear();ok('an old man: you have come home','Akutuimi.' in t,t[:50])
+    names=ev('questList().map(x=>[x.q.t,x.done])');ok('the task of the book is done',any(n[0]=='Kimün chillka' and n[1] for n in names),names)
+    ev('loadMap("nm_rupu",16,8);NB.tick(10)');ok('the road of the years is now the road after the rain',ev('CUR')=='fn_rupu2',ev('CUR'))
+    talk('fn_desk2');pg.wait_for_timeout(60);ok('the book can be read there: the kuku\'s page, the five oaths with their answers, and the player\'s page',ev('fnbOn()') and '1 / 7' in ev('document.querySelector("#fnb .bank").textContent'),ev('(document.querySelector("#fnb .bank")||{}).textContent'))
+    ev('fnbK("▶")');ok('its second page is the first oath written, with its answer',ev('NM_OATHS[0].o') in ev('document.querySelector("#fnb .bk").textContent') and ev('NM_OATHS[0].a') in ev('document.querySelector("#fnb .bk").textContent'));ev('fnbK("✕")');ok('and closed again',not ev('fnbOn()'))
+    ev('loadMap("fn_lof",16,8);NB.tick(5)')
     ev('persist()');pg.reload();pg.wait_for_timeout(500);ev('NB.manual=true');pg.click('#bCont');pg.wait_for_timeout(150)
     if ev('active&&active.kind')=='menu':menu_click('1 ·')
-    ev('NB.tick(5)');ok('the save keeps the place, the dog and his name',ev('CUR')=='nm_rupu' and ev('S.follow')==['kallfutrewa'] and ev('S.dogName')=='Pun' and ev('S.flags.nk_done')==1,[ev('CUR'),ev('S.dogName')])
+    ev('NB.tick(5)');ok('the save keeps the place, the dog and his name',ev('CUR')=='fn_lof' and ev('S.follow')==['kallfutrewa'] and ev('S.dogName')=='Pun' and ev('S.flags.nk_done')==1,[ev('CUR'),ev('S.dogName')])
     ok('no errors in the browser console',not errors,errors[:3])
     br.close()
 bad=[n for n,c in checks if not c]

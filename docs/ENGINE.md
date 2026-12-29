@@ -208,6 +208,8 @@ The first time a blow fails against a flier, armour or a block, one line says wh
 
 A boss with `quiz:'pool'` does not fall when its strength runs out. It staggers, time stops, and one question from the pool is asked. Right: it falls. Wrong: it straightens with 30% of its strength, and the answer is shown.
 
+A foe can instead be finished in a way of the game's own: `finish(B, foe, right, wrong)` in its definition. When its strength runs out it staggers and the engine calls `finish`; the game asks whatever it asks and then calls `right()` (the foe falls) or `wrong()` (the fight goes on; the game sets the strength it comes back with). `finish` takes the place of `quiz` when a foe has both.
+
 ```js
 NB.addQuiz('ngen',[ {m:'Amuimi.',es:'¿Quién fue?',en:'Who went?',o:['iñche','eymi','fey'],a:1},
                     {m:'Amuan.',es:'¿Qué dice?',en:'What does it say?',o:[['voy a ir','I will go'],['fui','I went']],a:0} ]);

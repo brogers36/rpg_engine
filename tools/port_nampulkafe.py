@@ -77,6 +77,8 @@ for k in ids:
 cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
 M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe, of the cave of the wind, of the shaft of the messages, of the archive, of the engine and of the drowned streets (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2','tm_d1','tm_d2','fu_d1','fu_d2','co_d1','co_d2','vi_d1','vi_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
 M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
+_mr=rd('maprows.js');_MR=json.JSONDecoder().raw_decode(_mr[_mr.index('MAPROWS=')+8:])[0]
+M.append('/* ---- maprows.js: the rows of the lof where the first game began (the end comes home to it) ---- */\nMAPS.lof={rows:[\n%s]};'%',\n'.join("  '%s'"%r for r in _MR['lof']))
 open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
 # ---------------- songs.js ----------------
@@ -137,6 +139,9 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
+
+# ---------------- the end: the kimün chillka, the five readings, the way home ----------------
+open(os.path.join(OUT,'fin.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the end (src/namfin.js, the whole file as it is) */\n'+HEAD+rd('namfin.js'))
 
 # ---------------- the tenth half: Viña over the water, very far ahead ----------------
 open(os.path.join(OUT,'vi.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Viña over the water, the second half of Tukulpalayay (src/namvi.js, the whole file as it is) */\n'+HEAD+rd('namvi.js'))

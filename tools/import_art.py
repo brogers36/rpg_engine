@@ -20,6 +20,7 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js, namlastdata.js)
   --qpeople=file.js=a,b  --qbg=file.js=a,b   a chapter's own people and paintings (its data file's tables p and b)
   --qtile=file.js=cub:0   art/tiles/<skin>_<n>    a painted floor or wall of a place (a data file's table t)
+  --cosas a,b    art/things/cz_<name>        things from namcosasdata.js (the old classroom and the country)
   --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
   --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
@@ -159,6 +160,16 @@ def main():
                     if not P_:miss.append('qpeople:'+name);continue
                     for dr in ('down','up','left'):
                         for i,u in enumerate(P_.get(dr) or []):put(os.path.join(pack,'art','people',name,'%s_%d@2x.png'%(dr,i)),u);n+=1
+    # things of the old classroom and the country (namcosasdata.js NMCOSAS: [picture, w, h]): --cosas atril,fuego -> art/things/cz_<name>
+    if opt('--cosas'):
+        t=open(os.path.join(src,'namcosasdata.js'),encoding='utf-8').read();CZ=json.JSONDecoder().raw_decode(t[t.index('NMCOSAS=')+8:])[0]
+        for k in opt('--cosas'):
+            v=CZ.get(k)
+            if not v:miss.append('cosas:'+k);continue
+            try:
+                from PIL import Image;import io,base64;two=Image.open(io.BytesIO(base64.b64decode(v[0].split(',',1)[1]))).size[0]>v[1]*1.5
+            except ImportError:two=True
+            put(os.path.join(pack,'art','things','cz_'+k+('@2x' if two else '')+'.png'),v[0]);n+=1
     # a painted floor or wall of a place (a data file's table t: [floor, wall, top]): --qtile=file.js=cub:0 -> art/tiles/cub_0
     for qa in sys.argv:
         if qa.startswith('--qtile='):

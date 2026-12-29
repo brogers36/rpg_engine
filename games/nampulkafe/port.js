@@ -21,7 +21,7 @@ const KY_DECK={co_waria:1,vi_muelle:1};   // places whose ground is a picture th
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
   const grassy=!d.urban&&(d.world||d.floor===',');   // the maps whose ground is grass (,) with bare earth (.) on it
-  const KW=Math.max(...d.rows.map(r=>[...r].length)),rows=d.rows.map(r=>r+(d.floor||'.').repeat(KW-[...r].length)).map((r,y)=>KY_DECK[id]?r.replace(/[~_]/g,ch=>ch==='~'?'å':'đ'):d.urban?r.replace(/[,=Yzcow]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
+  const KW=Math.max(...d.rows.map(r=>[...r].length)),rows=d.rows.map(r=>r+(d.floor||'.').repeat(KW-[...r].length)).map((r,y)=>KY_DECK[id]?r.replace(/[~_]/g,ch=>ch==='~'?'å':'đ'):id==='fn_lof'?r.replace(/[YV]/g,ch=>ch==='Y'?'ý':'ŷ'):d.urban?r.replace(/[,=Yzcow]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
   const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:KY_DECK[id]?'đ':d.urban?'ς':grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
     edges:d.edges||{},doors:d.doors||{},signs:d.signs||{},chests:{},stairs:{},npcs:[],foes:[],things:[],kc:d.kc,konew:d.konew,
     region:d.region,stealth:d.stealth,dungeon:d.dungeon,interior:d.interior,bld:d.bld,pz:d.pz,nmtown:d.nmtown,urban:d.urban,seed:d.seed};
@@ -34,7 +34,7 @@ function kyConvert(id,d){
   for(const e of d.ents||[]){
     if(e.kind==='enemy')m.foes.push({x:e.x,y:e.y,party:e.party,pic:e.party[0],wander:e.fixed?0:2,id:e.id,flag:e.flag,mini:e.mini,boss:e.boss,pre:e.pre,song:e.song,then:e.post});
     else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;if(e.look&&/^(tm_|fu)/.test(e.look))n.look=e.look;   // Temuko changes a person's look as the story goes (with and without the device): kept, and followed below
-      if(e.obj)n.draw=kyThing(String(e.obj).replace(/^nm:/,''));   // a thing, not a person: its picture stands on the tile
+      if(e.obj)n.draw=kyThing(String(e.obj).replace(/^nm:/,'').replace(/^cz:/,'cz_'));   // a thing, not a person: its picture stands on the tile
       if(e.look==='dog'||e.look==='kallfutrewa')n.cycle=1;if(e.look==='kallfutrewa')n.glow='90,170,255';
       if(e.flag||e.when)n.show=()=>(!e.flag||!flag(e.flag))&&(!e.when||e.when());m.npcs.push(n)}}
   if(d.stairs)rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='S')m.stairs[x+','+y]=d.stairs});
@@ -53,7 +53,7 @@ function nwZones(e){const Z={};
       if(e==='f'&&z==='l'&&vnoise(x*16,y*16,120,9)>.55)st='mawida';   // the pine plantations of now, all of one kind
       if(e==='z'&&st!=='pewen')st='koyam';return st}};
   return Z}
-for(const id in MAPS)NB.addMaps({[id]:kyConvert(id,MAPS[id])});
+for(const id in MAPS)if(id!=='lof')NB.addMaps({[id]:kyConvert(id,MAPS[id])});   // 'lof' is only the rows of the first game's lof, which the end's own map (fn_lof) is made from
 
 /* the five rings of the road of the years: things with their own drawing; walking into one, or speaking to it, asks */
 NB.maps.nm_rupu.things=NM_RING.map((r,i)=>({x:r[0],y:r[1],draw:(c,px,py)=>nmDrawRing(c,px+8,py+6,i),touch:()=>nmRing(i),act:()=>nmRing(i)}));
@@ -72,7 +72,7 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile','arc0','arc1','arc2','fu_cuna','maq0','maq1','maq2','maq3','maq4','co_belt','vi_caracol','mar0','mar1','mar2','mar3','mar4'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile','arc0','arc1','arc2','fu_cuna','maq0','maq1','maq2','maq3','maq4','co_belt','vi_caracol','mar0','mar1','mar2','mar3','mar4','fn_abierto','fn_niebla','fn_libro'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
@@ -146,5 +146,14 @@ NB.tile('đ',{walk:true,g:'f',live:kyDeck});
 Object.defineProperty(KDGI,'mar_doorK',{enumerable:true,get(){const f=NB.art.file(['art','things','mar_doorK'].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* under the sea of Viña the place where the fights happen is painted by the chapter's own code (src/namvi.js wraps buildBG):
    the engine asks for it here and draws it in place of a backdrop picture */
-{const _bb=NB.cfg.battleBg;NB.cfg.battleBg=function(c,B_,gy){if(M&&M.region==='nm9'&&M.dungeon){let cv=null;KYBB=1;try{cv=buildBG()}catch(err){}KYBB=0;const hd=cv&&cv._hd2&&cv._hd2();if(hd){c.drawImage(hd,0,0,LW,LH);return true}}return _bb?_bb.apply(this,arguments):false}}
+{const _bb=NB.cfg.battleBg;NB.cfg.battleBg=function(c,B_,gy){if(M&&(M.region==='nm9'&&M.dungeon||M.region==='nmf')){let cv=null;KYBB=1;try{cv=buildBG()}catch(err){}KYBB=0;const hd=cv&&cv._hd2&&cv._hd2();if(hd){c.drawImage(hd,0,0,LW,LH);return true}}return _bb?_bb.apply(this,arguments):false}}
 NB.on('mapLoaded',()=>{if(M&&M.region==='nm9'&&M.dungeon){KCAI.t.mar;KCAI.t.anc}});   // ask for the two floor pictures on the way in, so that they are there by the first fight
+/* the end (src/namfin.js): Fütra Ngoymalchefe does not fall when his strength runs out. He is read: which oath he is wearing,
+   and its answer. The game's fnRead asks; right, it calls the games' victory, and wrong, their enemyPhase: compat.js turns those
+   two into what the engine does next */
+for(let i=0;i<5;i++){const d=NB.foes['nz'+i];if(d)d.finish=(Bt,f,right,wrong)=>{Bt.en=Bt.foes;Bt.foes.forEach(q=>{if(!q.t)q.t=q.id});f.t=f.id;KYV=right;KYEP=wrong;fnRead(f)}}
+/* the palin field of the lof where the first game began (its letter Y, which no map of this pack had before): bare trodden
+   ground, not walked on, as in the game. The painting is this pack's, not the game's */
+NB.tile('ý',{walk:false,paint(c,px,py,x,y){R(c,px,py,16,16,'#b89a62');if((x*7+y*3)%4===0)R(c,px+3+(x*5+y)%8,py+4+(y*3+x)%8,3,1,'#a08450');if((x+y*5)%5===0)R(c,px+2+(x*3)%10,py+10,2,1,'#cdb07a')}});
+/* and its board with words (its letter V): a small board on two legs, standing on the grass. Also this pack's painting */
+NB.tile('ŷ',{walk:false,g:'g',pdy:-6,prop:()=>obj('nmLofBoard',16,22,c=>{ell(c,8,20,8,2,'rgba(0,0,0,.28)');R(c,2,11,1,10,'#6a4a2a');R(c,13,11,1,10,'#6a4a2a');R(c,0,1,16,11,'#7a5630');R(c,1,2,14,9,'#2e4a3a');R(c,3,4,7,1,'#e8f0e0');R(c,3,7,9,1,'#e8f0e0')},null)});

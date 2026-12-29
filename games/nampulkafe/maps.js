@@ -730,3 +730,21 @@ const NMC_SPEC={"n1_lolo1": {"skin": "pire",
 for(const id of ['n1_lolo1','n1_lolo2'])kcBuild(id,NMC_SPEC[id]);   // the floors: tools/nam_floors.py
 MAPS.n1_den.kc={skin:'pire',smoke:0,warps:{},wcol:{},arch:{},boards:[],bOf:{},echo:[],vents:[],jars:0,alias:{},entry:[8,10],up:[8,10],den:1};
 MAPS.n1_den.rows=MAPS.n1_den.rows.map((r,y)=>({2:'%%%%%✱____✱%%%%%%%',3:'%%%%__________%%%%',4:'%%%✱__________✱%%%',5:'%%%____________%%%',6:'%%%%✱________✱%%%%'})[y]||r);
+/* ---- maprows.js: the rows of the lof where the first game began (the end comes home to it) ---- */
+MAPS.lof={rows:[
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,PT',
+  'T,RRR,Z,,,,,,,,,,,,,,,,,,,,,RRR,,T',
+  'T,RRR,,,,,,YYYYYYYYYYYY,,,,,RRR,,T',
+  'T,,,,,,,,,,YYYYYYYYYYYY,,,,,,,,,,T',
+  'T,,,,,,,,,,YYYYYYYYYYYY,,,,,,,,,,T',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'T,RRR,,,,,,,,,,,,F,,,,,,,,,,RRR,,T',
+  'T,RRR,,,,,,,,,,,,,,,,,,,,U,,RRR,,T',
+  '==================================',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'T,,RRR,,,,,,,V,,,,,,,,,,,RRR,,,,,T',
+  'T,,RRR,,,,,,,,,,,,,,,,,,,RRR,,,,,T',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT']};

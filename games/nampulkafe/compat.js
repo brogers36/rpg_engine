@@ -12,6 +12,14 @@ const MAPS={},KYROWS={},SPMAX=3,HPQ=4;
 const SONGS=NB.songs,PALS=NB.palettes,SONGSET={},REGLV={},ET={},BG={},NMF={};   // the games' tables: songs and palettes are the engine's own; ET is turned into foes in foes.js
 /* functions of the games' own engine that the copied files wrap. Here each is a stand-in that does nothing by itself; the
    copied wrappers go round it, and port.js calls the result from the engine's hooks */
+/* for the end (src/namfin.js). KYV and KYEP: what the engine does when a foe that is read falls, or straightens (port.js sets them
+   and the games' victory and enemyPhase, which the copied code calls, run them). GR: the games' change of grafemario, not carried
+   (the text stays in Unificado). fzShout, CHK, chOut: of the last battle through time and the chase, which this pack does not have */
+let KYV=null,KYEP=null,kyEnemyPost=function(){};
+const nmRg=()=>false,nmRv=()=>false;   // the games' painted rings (src/namthings.js NMRG) are not carried: the copied code then draws its rings of light itself
+const GR=s=>s,CHK=()=>null,chOut=()=>{};let fzShout=cb=>cb();
+/* the lectern and the seats on the road of the years are things of the games' NMCOSAS: pictures of this pack, art/things/cz_<name> */
+const NMCOSAS=1,CZI={};for(const k of ['atril','fuego','banqueta','piso'])Object.defineProperty(CZI,k,{enumerable:true,get(){const f=NB.art.file(['art','things','cz_'+k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 let KYBB=0;let drawMainMarks=function(c,cx,cy){},kyEraTint=function(c){},wxKey=function(){return null},wxSpawn=function(){},buildBG=function(){if(!KYBB)return null;const cv=document.createElement('canvas');cv.width=LW;cv.height=LH;return cv},   /* the games' fight backdrop: nothing, except when port.js asks a chapter that paints its own (Viña under the sea) */
   
     openAtlas=function(back){if(back)back()},guideHint=function(){return null},kyEnemyAct=function(){return false};
@@ -43,7 +51,7 @@ const KCAI={o:{},t:{},s:{},d:{}},KCA_ROCK={},KDG_CAVE={},KDGI={},NMDG={t:{},o:{}
 /* the painted floors the copied chapters draw with themselves (the games' KCAI.t.<skin>[0]: the deck of the flying city, the
    planks of the pier, the bottom of the sea behind its fights): pictures of this pack, art/tiles/<skin>_0 */
 for(const k of ['cub','mue','mar','anc'])Object.defineProperty(KCAI.t,k,{enumerable:true,get(){const f=NB.art.file(['art','tiles',k+'_0'].join('/'));return f&&okIm(f)?[f.im]:undefined}});
-let kySparkles=function(c,cx,cy){},drawChar=function(){},drawObj=function(){},victory=function(){},kyBossQ=function(){return null},grace=0,DCMV=false,KYC=null;
+let kySparkles=function(c,cx,cy){},drawChar=function(){},drawObj=function(){},victory=function(){if(KYV){const g=KYV;KYV=KYEP=null;g()}},enemyPhase=function(){if(KYEP){const g=KYEP;KYV=KYEP=null;g()}},kyBossQ=function(){return null},grace=0,DCMV=false,KYC=null;
 function nmwFrame(){return null}
 function epos(e){return {x:e.x||0,y:(e.y||0)-30}}
 function spark(){}
@@ -56,7 +64,8 @@ function pop(x,y,t,col){if(B)B.float(B.hero.x,B.hero.y-48,t,col)}
 {const q=document.createElement('div');q.id='qbox';q.style.display='none';$('mbtn').parentElement.appendChild(q)}   // the games' task box: the Mapu button is put beside it
 /* the games name a fight's backdrop by the kind of land; these are the drawn ones the engine shows for each */
 const KY_BGS={mount:'k_snow_mount',field:'k_spring_field',forest:'k_forest_autumn',pampa:'k_pampa_summer',waria:'future',cave:'k_cave'};
-{const _e=startBattle;startBattle=function(p,o){if(o&&o.bg&&KY_BGS[o.bg])o=Object.assign({},o,{bg:KY_BGS[o.bg]});return _e.call(this,p,o)}}   // MAPS holds the maps as the games write them; port.js turns them into Nodnarb maps
+{const _e=startBattle;startBattle=function(p,o){if(o&&o.ent&&o.ent.post&&!o.then)o=Object.assign({},o,{then:o.ent.post});   /* a fight the story starts itself, with what happens after it */
+  if(o&&o.bg&&KY_BGS[o.bg])o=Object.assign({},o,{bg:KY_BGS[o.bg]});return _e.call(this,p,o)}}   // MAPS holds the maps as the games write them; port.js turns them into Nodnarb maps
 const maxHP=()=>NB.stat.maxHP();
 const kyShuf=shuf,kyAsk3=pickWord,nmBuild=buildWord;
 /* map templates: src/kuyworld.js KYOUT and KYD, and src/maps.js l_ruka1 */
