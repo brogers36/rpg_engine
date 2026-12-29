@@ -24,10 +24,12 @@ const walk=(x,y)=>inB(x,y)&&walkable(x,y)&&!entAt(x,y);
 /* the looks the games fall back to while a painted sheet loads (src/namd24.js): the copied chapters add to it */
 const NMPFB={};
 /* a chapter's own paintings (the games' NMTEMB and the like): pictures of this pack, art/bg/nm_<name> */
-const nmIok=im=>!!(im&&im.complete&&im.naturalWidth),kyBgs=()=>new Proxy({},{get(_,k){const f=NB.art.file(['art','bg','nm_'+String(k)].join('/'));return f?f.im:undefined}}),NMTEMB=kyBgs();
+const nmIok=im=>!!(im&&im.complete&&im.naturalWidth),kyBgs=()=>new Proxy({},{get(_,k){const f=NB.art.file(['art','bg','nm_'+String(k)].join('/'));return f?f.im:undefined}}),NMTEMB=kyBgs(),NMFUB=kyBgs();
 /* what the games draw last, over everything, is the engine's own drawHUD: the chapters wrap it for the picture of an ending.
    dseqOK: the painted frames in which a guardian comes apart are not carried, so it is never ready */
 const dseqOK=()=>false,dseqStart=()=>{};
+/* which face a painted person wears (the games' nmMood): the faces are not carried, so nothing asks; the chapters wrap it */
+let nmMood=k=>0;
 let NMPO=null;function nmPicOn(k){NMPO={k,t:performance.now(),q:0}}
 let KY_TOWNWAIT=0;
 const NMTC={},NMTI=new Proxy({},{get(_,k){const f=NB.art.file(['art','town',String(k)].join('/'));if(!f)return undefined;if(okIm(f))return f.im;
@@ -40,7 +42,7 @@ function epos(e){return {x:e.x||0,y:(e.y||0)-30}}
 function spark(){}
 function txt(t,x,y,col,size,align){const c=KYC;if(!c)return;c.save();c.font='bold '+Math.max(6,Math.round((size||10)*.62))+'px ui-monospace,Menlo,monospace';c.textAlign=align||'left';c.textBaseline='middle';
   c.lineWidth=2;c.strokeStyle='rgba(10,8,24,.85)';c.strokeText(t,x,y);c.fillStyle=col||'#fff';c.fillText(t,x,y);c.restore()}
-function dynCanvas(k,v){if(k==='i')return M&&M.kc&&M.kc.skin==='bar'?obj('kyNoIce',16,16,c=>{},null):obj('kyIce',16,16,c=>NB.tiles.i.paint(c,0,0,0,0),null);   // the games' drawn tiles: ice, and a stone of the echo (dark or lit)
+function dynCanvas(k,v){if(k==='i')return M&&M.kc&&M.kc.skin!=='pire'?obj('kyNoIce',16,16,c=>{},null):obj('kyIce',16,16,c=>NB.tiles.i.paint(c,0,0,0,0),null);   // the games' drawn tiles: ice, and a stone of the echo (dark or lit)
   return obj('kyEcho'+(v?1:0),16,16,c=>{ell(c,8,9,6,6,v?'#b8a8f0':'#5c5878');ell(c,8,8,5,5,v?'#e8e0ff':'#6a6688');R(c,6,5,4,1,v?'#ffffff':'#8a86a8');if(v){R(c,7,7,2,4,'#fff8c0');R(c,5,9,6,1,'#fff8c0')}},'#14121e')}
 const repaintSmall=cv=>cv;   // the games soften small drawings; not carried
 function pop(x,y,t,col){if(B)B.float(B.hero.x,B.hero.y-48,t,col)}

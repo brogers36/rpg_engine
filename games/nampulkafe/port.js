@@ -15,7 +15,7 @@ const KY_PIC={dog:'trewa',kilam:'kilam',puauk:'h_auk'};   // Aukan wears one of 
 const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 /* a city street (the games' urban maps): sidewalk, asphalt, fenced lawn, bench, parked cars, bus shelter */
 /* where the fights happen under the ground, by chapter: the game's painted backdrops (src/namthings.js, its key()) */
-const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva',nm7:'nm_pozo'};   // nm7: the chapter's own painting (src/namtem.js)
+const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva',nm7:'nm_pozo',nm8:'nm_archivo'};   // nm7: the chapter's own painting (src/namtem.js)
 const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó','w':'ŵ'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
@@ -32,7 +32,7 @@ function kyConvert(id,d){
   for(const k in d.chests||{}){const [x,y]=k.split(',').map(Number),what=d.chests[k];m.chests[k]=KY_CHEST[what]||{run:()=>openChest(x,y,what)}}   // a chest the copied code knows how to open
   for(const e of d.ents||[]){
     if(e.kind==='enemy')m.foes.push({x:e.x,y:e.y,party:e.party,pic:e.party[0],wander:e.fixed?0:2,id:e.id,flag:e.flag,mini:e.mini,boss:e.boss,pre:e.pre,song:e.song,then:e.post});
-    else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;if(e.look&&/^tm_/.test(e.look))n.look=e.look;   // Temuko changes a person's look as the story goes (with and without the device): kept, and followed below
+    else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;if(e.look&&/^(tm_|fu)/.test(e.look))n.look=e.look;   // Temuko changes a person's look as the story goes (with and without the device): kept, and followed below
       if(e.obj)n.draw=kyThing(String(e.obj).replace(/^nm:/,''));   // a thing, not a person: its picture stands on the tile
       if(e.look==='dog'||e.look==='kallfutrewa')n.cycle=1;if(e.look==='kallfutrewa')n.glow='90,170,255';
       if(e.flag||e.when)n.show=()=>(!e.flag||!flag(e.flag))&&(!e.when||e.when());m.npcs.push(n)}}
@@ -71,7 +71,7 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile','arc0','arc1','arc2','fu_cuna'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
@@ -130,6 +130,6 @@ NB.tile('f',{walk:false,paint(c,X,Y,x,y){const q=(dx,dy)=>{const r=grid[y+dy];re
   if(U)R(c,X+7,Y,2,4,'#8a5a30');if(D)R(c,X+7,Y+14,2,2,'#8a5a30')}});
 /* a map whose song the game works out as it goes (a getter on MAPS[id].song): asked again each time the map is loaded */
 NB.on('mapLoaded',id=>{const d=MAPS[id],g=d&&Object.getOwnPropertyDescriptor(d,'song');if(g&&g.get){const s=d.song;M.song=s;playSong(s)}});
-/* the floor one slides on: ice in the snow (the engine's tile); in the cave of the wind the same floor, polished, with the wind
-   the chapter draws over it (src/nampue.js) */
-{const _p=NB.tiles.i.paint;NB.tile('i',{paint(c,px,py,x,y){if(M&&M.kc&&M.kc.skin==='bar')return;return _p.apply(this,arguments)},live(c,X,Y,x,y){TILEX['i'].draw(c,X,Y,x,y)}})}
+/* the floor one slides on: ice in the snow (the engine's tile); in the other chapters the same floor, bare, with what each chapter
+   draws over it (the wind of src/nampue.js, the light of src/namfu.js) */
+{const _p=NB.tiles.i.paint;NB.tile('i',{paint(c,px,py,x,y){if(M&&M.kc&&M.kc.skin!=='pire')return;return _p.apply(this,arguments)},live(c,X,Y,x,y){TILEX['i'].draw(c,X,Y,x,y)}})}
