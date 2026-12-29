@@ -75,7 +75,7 @@ M.append('/* ---- namch1.js ---- */\n'+re.search(r"^const NM1OUT=.*$",ch1,re.M).
 for k in ids:
     t=at(ch1,"kyMap('%s',"%k,'call');t=t.replace('MAPS.l_ruka1','KY_RUKA');M.append(t)
 cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
-M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe, of the cave of the wind, of the shaft of the messages and of the archive (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2','tm_d1','tm_d2','fu_d1','fu_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
+M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe, of the cave of the wind, of the shaft of the messages, of the archive and of the engine (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2','tm_d1','tm_d2','fu_d1','fu_d2','co_d1','co_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
 M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
 open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
@@ -89,6 +89,7 @@ kc=rd('kuycaves.js');ui=rd('ui.js');ks=rd('kuystage.js')
 C=['/* ============================================================\n   Ñampulkafe on Nodnarb · the floors of the caves, as the games build them (src/kuycaves.js), and what goes with them\n   The games\' cave file whole: the builder, and all eight kinds of puzzle with what they say and how they are drawn.\n   port.js gives each of its tiles (the table TILEX) to the engine. Ice is the engine\'s own tile.\n   ============================================================ */\n'+HEAD]
 C.append('/* ---- ui.js ---- */\n'+re.search(r"^const PRAISE=.*$",ui,re.M).group(0)+'\n'+re.search(r"^let praiseI=.*$",ui,re.M).group(0))
 C.append('/* ---- kuycaves.js: the whole file from its first line of code (the Kuyfi caves it would build are not in this pack, and it\n   skips them by itself) ---- */\n'+kc[kc.index('const KC_CH='):].rstrip())
+C.append('/* ---- kuycavepaint.js: a painted floor tile, mirrored into a square that repeats without a seam (the deck of the flying city uses it) ---- */\n'+fn(rd('kuycavepaint.js'),'kcaSuper'))
 sc=rd('scripts.js')
 C.append('/* ---- scripts.js: the stones that are lit in order, and the carved door they open ---- */\n'+re.search(r"^let PZ=.*$",sc,re.M).group(0)+'\n'+'\n'.join(fn(sc,f) for f in ['pzSolved','pzOpen','pzTouch']))
 nmv=rd('nammove.js')
@@ -136,6 +137,9 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
+
+# ---------------- the ninth half: Concepción in the air, very far ahead ----------------
+open(os.path.join(OUT,'co.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Concepción in the air, the second half of Wiñolayay (src/namco.js, the whole file as it is) */\n'+HEAD+rd('namco.js'))
 
 # ---------------- the eighth half: the school of the machines, very far ahead ----------------
 open(os.path.join(OUT,'fu.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the school of the machines, the second half of Kimlayay (src/namfu.js, the whole file as it is) */\n'+HEAD+rd('namfu.js'))

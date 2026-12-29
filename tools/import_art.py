@@ -19,6 +19,7 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
   --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js)
   --qpeople=file.js=a,b  --qbg=file.js=a,b   a chapter's own people and paintings (its data file's tables p and b)
+  --qtile=file.js=cub:0   art/tiles/<skin>_<n>    a painted floor or wall of a place (a data file's table t)
   --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
   --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
@@ -145,10 +146,10 @@ def main():
         for i,u in enumerate(AN[a].get('I',[])[:1]):put(os.path.join(pack,'art','people',b,'standleft_%d@2x.png'%i),u);n+=1
     # a chapter's own data file (made by tools/nam_<chapter>.py: const Q={t,o,d,w,p,b,x}): its people and its paintings
     #   --qpeople=file.js=a,b -> art/people/<id>/<dir>_<n>@2x     --qbg=file.js=a,b -> art/bg/nm_<name>
-    for a in sys.argv:
+    for qa in sys.argv:
         for key in ('--qpeople=','--qbg='):
-            if not a.startswith(key):continue
-            fname,names=a[len(key):].split('=',1);t=open(os.path.join(src,fname),encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
+            if not qa.startswith(key):continue
+            fname,names=qa[len(key):].split('=',1);t=open(os.path.join(src,fname),encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
             for name in names.split(','):
                 if key=='--qbg=':
                     if name in Q.get('b',{}):put(os.path.join(pack,'art','bg','nm_'+name+'.webp'),Q['b'][name]);n+=1
@@ -158,6 +159,14 @@ def main():
                     if not P_:miss.append('qpeople:'+name);continue
                     for dr in ('down','up','left'):
                         for i,u in enumerate(P_.get(dr) or []):put(os.path.join(pack,'art','people',name,'%s_%d@2x.png'%(dr,i)),u);n+=1
+    # a painted floor or wall of a place (a data file's table t: [floor, wall, top]): --qtile=file.js=cub:0 -> art/tiles/cub_0
+    for qa in sys.argv:
+        if qa.startswith('--qtile='):
+            fname,names=qa[8:].split('=',1);t=open(os.path.join(src,fname),encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
+            for name in names.split(','):
+                k,i=name.split(':');u=(Q.get('t',{}).get(k) or [None]*9)[int(i)]
+                if u:put(os.path.join(pack,'art','tiles','%s_%s.webp'%(k,i)),u);n+=1
+                else:miss.append('qtile:'+name)
     # Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js, its table b): --nm24 hielo,mesa -> art/bg/nm_<name>
     if opt('--nm24'):
         t=open(os.path.join(src,'namthingsdata.js'),encoding='utf-8').read();Qb=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]['b']

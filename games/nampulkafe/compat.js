@@ -30,12 +30,17 @@ const nmIok=im=>!!(im&&im.complete&&im.naturalWidth),kyBgs=()=>new Proxy({},{get
 const dseqOK=()=>false,dseqStart=()=>{};
 /* which face a painted person wears (the games' nmMood): the faces are not carried, so nothing asks; the chapters wrap it */
 let nmMood=k=>0;
+/* the games' doubled ground (src/kuyhd.js hdGround): Nodnarb paints its own ground, so by itself this gives nothing; the flying
+   city wraps it to paint its deck with the forest going by below, and port.js draws what it gives */
+let hdGround=function(){return null};
 let NMPO=null;function nmPicOn(k){NMPO={k,t:performance.now(),q:0}}
 let KY_TOWNWAIT=0;
 const NMTC={},NMTI=new Proxy({},{get(_,k){const f=NB.art.file(['art','town',String(k)].join('/'));if(!f)return undefined;if(okIm(f))return f.im;
   if(!f.im._ky){f.im._ky=1;KY_TOWNWAIT++;f.im.addEventListener('load',()=>{if(--KY_TOWNWAIT===0&&mode==='map'&&M)buildLayers()},{once:true})}   // a house still loading is drawn by code for now, and again as its picture when it arrives
   return undefined}});
 const KCAI={o:{},t:{},s:{},d:{}},KCA_ROCK={},KDG_CAVE={},KDGI={},NMDG={t:{},o:{},d:{}},LOOKS={walker:{}},NMW3={};
+/* the painted floor of the deck (the games' KCAI.t.cub): a picture of this pack, art/tiles/cub_0 */
+Object.defineProperty(KCAI.t,'cub',{enumerable:true,get(){const f=NB.art.file(['art','tiles','cub_0'].join('/'));return f&&okIm(f)?[f.im]:undefined}});
 let kySparkles=function(c,cx,cy){},drawChar=function(){},drawObj=function(){},victory=function(){},kyBossQ=function(){return null},grace=0,DCMV=false,KYC=null;
 function nmwFrame(){return null}
 function epos(e){return {x:e.x||0,y:(e.y||0)-30}}

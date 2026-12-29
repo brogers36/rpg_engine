@@ -197,6 +197,8 @@ function kcOverlay(c,cx,cy){const k=M&&M.kc;if(!k||!S)return;
       c.drawImage(KC_SMK,0,0,LW,LH)}}
   if(k.jars){const n=S.flags['kcw:'+CUR]||0;OV.push(()=>txt('Ko × '+n,LW-6,34,'#a8e0f8',11,'right'))}}
 {const _ks=kySparkles;kySparkles=function(c,cx,cy){const r=_ks.apply(this,arguments);try{kcOverlay(c,cx,cy)}catch(e){}return r}}
+/* ---- kuycavepaint.js: a painted floor tile, mirrored into a square that repeats without a seam (the deck of the flying city uses it) ---- */
+function kcaSuper(im){const [cv,c]=mk(192,192);for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1]]){c.save();c.translate(fx?192:0,fy?192:0);c.scale(fx?-1:1,fy?-1:1);c.drawImage(im,0,0,96,96);c.restore()}return cv}
 /* ---- scripts.js: the stones that are lit in order, and the carved door they open ---- */
 let PZ={n:0,lit:new Set()};
 function pzSolved(){return !!S.flags['pz:'+CUR]}
