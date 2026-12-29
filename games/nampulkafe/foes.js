@@ -50,7 +50,8 @@ NB.addFoes({
 /* every other foe in the games' table ET (the four of the open world): its turn is decided by the game's own kyEnemyAct,
    copied with its chapter. That function says what happens (a blow of some strength with its words, or only words);
    this gives it the engine's battle to say it to */
-function kyTurn(Bt,f,done){f.t=f.id;f.label=cap(f.def.m);const fx=[],fxe=[],hf=[];let hit=null;
+function kyTurn(Bt,f,done){f.t=f.id;f.label=cap(f.def.m);Bt.en=Bt.foes;Bt.foes.forEach(q=>{if(!q.t)q.t=q.id;if(!q.label)q.label=cap(q.def.m)});   // the games keep those in the fight in B.en
+  const fx=[],fxe=[],hf=[];let hit=null;
   const took=kyEnemyAct(f,fx,fxe,hf,(e,m,o)=>{hit={m,o}});
   if(f.t!==f.id&&NB.foes[f.t]){f.id=f.t;f.def=NB.foes[f.t]}   // it has become its other body
   hf.forEach(h=>{try{h()}catch(err){}});if(Bt.shake){Bt.quake=Bt.shake;Bt.shake=0}

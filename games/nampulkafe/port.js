@@ -14,6 +14,8 @@ const KY_PIC={dog:'trewa',kilam:'kilam'};
    of the old cordillera bare earth is left as plain ground, so that the white is one piece. */
 const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 /* a city street (the games' urban maps): sidewalk, asphalt, fenced lawn, bench, parked cars, bus shelter */
+/* where the fights happen under the ground, by chapter: the game's painted backdrops (src/namthings.js, its key()) */
+const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero'};
 const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
@@ -25,7 +27,7 @@ function kyConvert(id,d){
   /* a way out to a place this pack does not have yet is left out: the edge of the map is then only its edge */
   for(const T_ of [m.edges,m.doors]){for(const k in T_)if(T_[k]&&T_[k].to&&!MAPS[T_[k].to]){if(T_===m.edges||!Object.isFrozen(T_)){const c=Object.assign({},T_);delete c[k];if(T_===m.edges)m.edges=c;else m.doors=c}}}   // the copied code asks the map these
   if(snow)Object.assign(m,{snow:1,variant:'pukem',sky:'nm1',weather:[['snow',3],['cloud',2]],battle:{bg:'k_snow_mount'}});
-  if(cave)m.battle={bg:d.bg==='metro'?'metro':'k_cave'};
+  if(cave)m.battle={bg:KY_NM24[d.region]||'k_cave'};
   if(d.world)Object.assign(m,{world:d.world,enter:d.enter,zone:(x,y)=>nwZone(x,y,d.world),zones:nwZones(d.world)});
   for(const k in d.chests||{}){const [x,y]=k.split(',').map(Number),what=d.chests[k];m.chests[k]=KY_CHEST[what]||{run:()=>openChest(x,y,what)}}   // a chest the copied code knows how to open
   for(const e of d.ents||[]){
@@ -38,7 +40,8 @@ function kyConvert(id,d){
   return m}
 /* a thing on a map (the games' obj:'nm:<name>'), drawn as the game draws it: its picture standing on the tile, with a shadow */
 function kyThing(k){return (c,px,py)=>{const f=NB.art.file(['art','things',k].join('/'));if(!f||!okIm(f))return;const w=f.im.naturalWidth*f.k,h=f.im.naturalHeight*f.k;
-  ell(c,px+8,py+15,w*.42,3,'rgba(0,0,0,.3)');c.drawImage(f.im,Math.round(px+8-w/2),Math.round(py+17-h),w,h)}}
+  ell(c,px+8,py+15,w*.42,3,'rgba(0,0,0,.3)');c.drawImage(f.im,Math.round(px+8-w/2),Math.round(py+17-h),w,h);
+  if(k==='tk_cartel'){c.save();c.fillStyle='#b03828';c.font='bold 9px monospace';c.textAlign='center';c.fillText('SE',px+8,py+17-h+h*.30);c.fillText('VENDE',px+8,py+17-h+h*.49);c.restore()}}}   // the two words on the board of the quiet house, written as src/namthings.js writes them
 /* the open world: what is different in each kind of land, in each time (the game's NWPAL and nwTree, said as zones).
    l the lowlands, n the dry north, c the cordillera, p the pampa, w the wet south, u a city */
 function nwZones(e){const Z={};
@@ -66,7 +69,7 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
@@ -79,6 +82,9 @@ NB.tile('N',{walk:false,live(c,X,Y,x,y){const k=x+','+y,t=M.pz&&M.pz.tiles[k];if
 {const KY_E=[N('Una puerta de piedra tallada. No se mueve: algo cerca debe abrirla.','A carved stone door. It will not move: something nearby must open it.')];   // the game's line (src/maplogic.js)
 NB.tile('E',{walk:false,prop:()=>obj('kyE',16,22,c=>{kcDoorPic(c,0,4)}),pdy:-6,act(){say(KY_E)},bump(){if(!P.bump){P.bump=1;say(KY_E)}return true}})}
 NB.on('mapLoaded',id=>{PZ.n=0;PZ.lit.clear();if(!M.pz)return;if(S.flags['pz:'+id]){for(const k in M.pz.tiles)PZ.lit.add(k);pzOpen();buildLayers()}});
+/* a piece of piwke lying on a floor (the games' P, src/maplogic.js): stepped on, it is taken. The small heart is this pack's drawing */
+NB.tile('P',{walk:true,keepOff:1,live(c,X,Y,x,y){const b=Math.round(Math.sin(performance.now()/300+x)*1.5);ell(c,X+8,Y+14,4,1.5,'rgba(0,0,0,.3)');R(c,X+4,Y+5+b,3,3,'#e8506a');R(c,X+9,Y+5+b,3,3,'#e8506a');R(c,X+4,Y+7+b,8,3,'#e8506a');R(c,X+5,Y+10+b,6,1,'#c83a56');R(c,X+6,Y+11+b,4,1,'#c83a56');R(c,X+7,Y+12+b,2,1,'#a82a44');R(c,X+5,Y+6+b,1,1,'#ffc0cc')},
+  step(x,y){setTileFlag(x,y);gainPiwke([])}});
 /* a konew door (the game's K): it asks, and opens to the right answer */
 {const ask=(x,y)=>{const k=M.konew&&M.konew[x+','+y];if(k)konew(x,y,k)};
 NB.tile('K',{walk:false,prop:()=>obj('nmKonew',16,22,c=>{kcDoorPic(c,0,4);R(c,4,6,2,2,'#1c1a28');R(c,10,6,2,2,'#1c1a28');R(c,5,12,6,2,'#1c1a28');R(c,6,11,4,1,'#1c1a28')}),pdy:-6,
@@ -109,3 +115,8 @@ NB.tile('ÿ',{walk:false,g:'g',paint(c,px,py,x,y){const q=(dx,dy)=>{const r=grid
 NB.tile('ž',{walk:false,paint(c,px,py){ell(c,px+8,py+15,8,2,'rgba(0,10,20,.3)')},prop:()=>benchCanvas(),pdy:4});
 NB.tile('ć',{walk:false,under:'ä',block:(x,y,bw)=>vehicleCanvas(bw,x*31+y*7),drop:0});
 NB.tile('ó',{walk:false,block:()=>shelterCanvas(),drop:0});
+/* the picture of an ending, over the whole screen while the last lines are said, then fading (src/namthings.js, drawHUD) */
+NB.on('mapDraw',c=>{if(!NMPO)return;const f=NB.art.file(['art','bg','nm_'+NMPO.k].join('/'));if(!f||!okIm(f))return;const im=f.im,n=performance.now();
+  if(!active&&!NMPO.q&&n-NMPO.t>900)NMPO.q=n;const o=NMPO.q?1-(n-NMPO.q)/600:1;if(o<=0){NMPO=null;return}
+  const t=Math.min(1,(n-NMPO.t)/900),k=Math.max(LW/im.naturalWidth,LH/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k,q=Math.max(0,Math.min(1,(n-NMPO.t-3800)/3200)),u=q*q*(3-2*q);
+  c.save();c.setTransform(c.getTransform().a,0,0,c.getTransform().d,0,0);c.globalAlpha=Math.max(0,Math.min(t,o));c.fillStyle='#0c0a14';c.fillRect(0,0,LW,LH);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(im,(LW-w)/2,-u*h*.28,w,h);c.restore()});

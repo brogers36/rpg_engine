@@ -18,6 +18,7 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --d24foes a,b  art/foes/<id>/battle_<n>@2x, attack_0@2x   Ñampulkafe's painted foes of Dec 24 (namd24data.js)
   --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
   --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js)
+  --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
   --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
   --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
@@ -136,6 +137,12 @@ def main():
             for i,u in enumerate(AN[a].get(key,[])):
                 if u:put(os.path.join(pack,'art','people',b,'%s_%d@2x.png'%(name,i)),u);n+=1
         for i,u in enumerate(AN[a].get('I',[])[:1]):put(os.path.join(pack,'art','people',b,'standleft_%d@2x.png'%i),u);n+=1
+    # Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js, its table b): --nm24 hielo,mesa -> art/bg/nm_<name>
+    if opt('--nm24'):
+        t=open(os.path.join(src,'namthingsdata.js'),encoding='utf-8').read();Qb=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]['b']
+        for name in opt('--nm24'):
+            if name in Qb:put(os.path.join(pack,'art','bg','nm_'+name+'.webp'),Qb[name]);n+=1
+            else:miss.append('nm24:'+name)
     for name in opt('--bg'):
         if name in BG:put(os.path.join(pack,'art','bg',name+'.webp'),BG[name]);n+=1
         else:miss.append('bg:'+name)
