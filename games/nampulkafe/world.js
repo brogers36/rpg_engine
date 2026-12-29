@@ -108,6 +108,8 @@ function lampCanvas(){const k='lamp';if(UCACHE[k])return UCACHE[k];const [cvs,c]
 /* ---- urban.js: what stands in a street (bench, parked cars, bus shelter) ---- */
 function benchCanvas(){const k='bench';if(UCACHE[k])return UCACHE[k];const [cvs,c]=mk(16,10);
   R(c,1,0,14,2,'#9a6a3a');R(c,1,3,14,3,'#b07a44');R(c,1,3,14,1,'#c89058');R(c,2,6,2,4,'#3a3a40');R(c,12,6,2,4,'#3a3a40');R(c,1,2,14,1,'#5a3a1e');outline(cvs,'#1a1410');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
+function railCanvas(){const k='rail';if(UCACHE[k])return UCACHE[k];const [cvs,c]=mk(16,12);
+  R(c,0,3,16,1,'#2c2c34');R(c,0,9,16,1,'#2c2c34');for(let x=1;x<16;x+=3){R(c,x,2,1,9,'#3c3c46');R(c,x,1,1,1,'#d8b040')}outline(cvs,'#101014');return UCACHE[k]=repaintSmall(cvs,{amp:.8})}
 function vehicleCanvas(n,seed){const k='veh'+n+':'+seed;if(UCACHE[k])return UCACHE[k];
   const W0=n*16,[cvs,c]=mk(W0,22),bus=n>=3,flip=h2(seed,1,77)<.5;
   if(bus){R(c,1,2,W0-2,16,'#f0c030');R(c,1,2,W0-2,2,'#f8dc70');R(c,1,16,W0-2,2,'#c08820');R(c,3,5,W0-6,6,'#6a8aa0');for(let x=4;x<W0-4;x+=8)R(c,x+6,5,1,6,'#f0c030');R(c,3,5,W0-6,1,'#c0d8e8');

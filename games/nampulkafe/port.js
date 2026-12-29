@@ -15,12 +15,12 @@ const KY_PIC={dog:'trewa',kilam:'kilam',puauk:'h_auk'};   // Aukan wears one of 
 const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 /* a city street (the games' urban maps): sidewalk, asphalt, fenced lawn, bench, parked cars, bus shelter */
 /* where the fights happen under the ground, by chapter: the game's painted backdrops (src/namthings.js, its key()) */
-const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva'};
-const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó'};
+const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva',nm7:'nm_pozo'};   // nm7: the chapter's own painting (src/namtem.js)
+const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó','w':'ŵ'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
   const grassy=!d.urban&&(d.world||d.floor===',');   // the maps whose ground is grass (,) with bare earth (.) on it
-  const rows=d.rows.map((r,y)=>d.urban?r.replace(/[,=Yzco]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
+  const KW=Math.max(...d.rows.map(r=>[...r].length)),rows=d.rows.map(r=>r+(d.floor||'.').repeat(KW-[...r].length)).map((r,y)=>d.urban?r.replace(/[,=Yzcow]/g,ch=>KY_URBAN[ch]):grassy?r.replace(/[,."#W]/g,(ch,x)=>ch==='.'&&d.world==='k'&&nwZone(x,y,'k')==='c'?'.':KY_WORLD[ch]):cave?r.replace(/%/g,'#'):inside?r.replace(/%/g,'W'):r.replace(/"/g,',').replace(/#/g,'o'));
   const m={name:{m:d.name,es:d.g&&d.g.es,en:d.g&&d.g.en},rows,floor:d.urban?'ς':grassy?'.':d.floor||'.',song:d.song,pal:cave&&d.kc&&d.kc.skin==='pire'?'nmcave':d.pal,tree:d.trees,indoor:inside?1:0,
     edges:d.edges||{},doors:d.doors||{},signs:d.signs||{},chests:{},stairs:{},npcs:[],foes:[],things:[],kc:d.kc,konew:d.konew,
     region:d.region,stealth:d.stealth,dungeon:d.dungeon,interior:d.interior,bld:d.bld,pz:d.pz,nmtown:d.nmtown,urban:d.urban,seed:d.seed};
@@ -32,7 +32,7 @@ function kyConvert(id,d){
   for(const k in d.chests||{}){const [x,y]=k.split(',').map(Number),what=d.chests[k];m.chests[k]=KY_CHEST[what]||{run:()=>openChest(x,y,what)}}   // a chest the copied code knows how to open
   for(const e of d.ents||[]){
     if(e.kind==='enemy')m.foes.push({x:e.x,y:e.y,party:e.party,pic:e.party[0],wander:e.fixed?0:2,id:e.id,flag:e.flag,mini:e.mini,boss:e.boss,pre:e.pre,song:e.song,then:e.post});
-    else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;
+    else{const n=Object.assign({},e,{name:'',pic:KY_PIC[e.look]||e.look});delete n.look;delete n.kind;delete n.flag;if(e.look&&/^tm_/.test(e.look))n.look=e.look;   // Temuko changes a person's look as the story goes (with and without the device): kept, and followed below
       if(e.obj)n.draw=kyThing(String(e.obj).replace(/^nm:/,''));   // a thing, not a person: its picture stands on the tile
       if(e.look==='dog'||e.look==='kallfutrewa')n.cycle=1;if(e.look==='kallfutrewa')n.glow='90,170,255';
       if(e.flag||e.when)n.show=()=>(!e.flag||!flag(e.flag))&&(!e.when||e.when());m.npcs.push(n)}}
@@ -71,7 +71,7 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2','cbl0','cbl1','cbl2','tm_pillar','tm_smile'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
@@ -97,8 +97,8 @@ NB.addItems({murke:Object.assign({heal:4},KY_MURKE)});
 /* ---------- the open world ---------- */
 /* what the game draws over its map (the cracks, the ways in and their names, the arrow to what the dog is after, the
    closing silence of the wheat fields) and the light of each time */
-NB.on('mapDraw',(c,ox,oy)=>{KYC=c;for(const e of ents){e.fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x;e.fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y}   // where each one is this frame, as the games keep it
-  drawMainMarks(c,-ox,-oy);kySparkles(c,-ox,-oy);kyEraTint(c);for(const f of OV.splice(0))f();if(grace>0)grace--});
+NB.on('mapDraw',(c,ox,oy)=>{KYC=c;for(const e of ents){if(e.look&&e.pic!==e.look&&/^tm_/.test(e.look))e.pic=e.look;e.fx=e.moving?e.ox+(e.x-e.ox)*e.t:e.x;e.fy=e.moving?e.oy+(e.y-e.oy)*e.t:e.y}   // where each one is this frame, as the games keep it
+  drawMainMarks(c,-ox,-oy);kySparkles(c,-ox,-oy);kyEraTint(c);for(const f of OV.splice(0))f();if(grace>0)grace--;});
 /* the map of the three times is the game's own screen; the engine only needs to know that it is open */
 {const _m=nwMapOpen;nwMapOpen=function(back){_m.apply(this,arguments);if(active&&active.kind==='nwmap'){active.a=()=>{};active.b=()=>{}}}}
 /* the land of the world: wheat, the houses of the cities (one building for each block of h), street lamps, bridges */
@@ -117,6 +117,7 @@ NB.tile('ÿ',{walk:false,g:'g',paint(c,px,py,x,y){const q=(dx,dy)=>{const r=grid
 NB.tile('ž',{walk:false,paint(c,px,py){ell(c,px+8,py+15,8,2,'rgba(0,10,20,.3)')},prop:()=>benchCanvas(),pdy:4});
 NB.tile('ć',{walk:false,under:'ä',block:(x,y,bw)=>vehicleCanvas(bw,x*31+y*7),drop:0});
 NB.tile('ó',{walk:false,block:()=>shelterCanvas(),drop:0});
+NB.tile('ŵ',{walk:false,prop:()=>railCanvas(),pdy:3});
 /* the picture of an ending, over the whole screen while the last lines are said, then fading (src/namthings.js, drawHUD) */
 NB.on('mapDraw',c=>{if(!NMPO)return;const f=NB.art.file(['art','bg','nm_'+NMPO.k].join('/'));if(!f||!okIm(f))return;const im=f.im,n=performance.now();
   if(!active&&!NMPO.q&&n-NMPO.t>900)NMPO.q=n;const o=NMPO.q?1-(n-NMPO.q)/600:1;if(o<=0){NMPO=null;return}

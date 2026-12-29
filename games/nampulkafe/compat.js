@@ -23,6 +23,11 @@ const walk=(x,y)=>inB(x,y)&&walkable(x,y)&&!entAt(x,y);
 /* the picture of an ending (the games' nmPicOn, src/namthings.js): over the whole screen while the last lines are said; port.js draws it */
 /* the looks the games fall back to while a painted sheet loads (src/namd24.js): the copied chapters add to it */
 const NMPFB={};
+/* a chapter's own paintings (the games' NMTEMB and the like): pictures of this pack, art/bg/nm_<name> */
+const nmIok=im=>!!(im&&im.complete&&im.naturalWidth),kyBgs=()=>new Proxy({},{get(_,k){const f=NB.art.file(['art','bg','nm_'+String(k)].join('/'));return f?f.im:undefined}}),NMTEMB=kyBgs();
+/* what the games draw last, over everything, is the engine's own drawHUD: the chapters wrap it for the picture of an ending.
+   dseqOK: the painted frames in which a guardian comes apart are not carried, so it is never ready */
+const dseqOK=()=>false,dseqStart=()=>{};
 let NMPO=null;function nmPicOn(k){NMPO={k,t:performance.now(),q:0}}
 let KY_TOWNWAIT=0;
 const NMTC={},NMTI=new Proxy({},{get(_,k){const f=NB.art.file(['art','town',String(k)].join('/'));if(!f)return undefined;if(okIm(f))return f.im;

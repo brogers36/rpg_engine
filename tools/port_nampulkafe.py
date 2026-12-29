@@ -75,7 +75,7 @@ M.append('/* ---- namch1.js ---- */\n'+re.search(r"^const NM1OUT=.*$",ch1,re.M).
 for k in ids:
     t=at(ch1,"kyMap('%s',"%k,'call');t=t.replace('MAPS.l_ruka1','KY_RUKA');M.append(t)
 cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
-M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe and of the cave of the wind (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
+M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe, of the cave of the wind and of the shaft of the messages (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2','tm_d1','tm_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
 M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
 open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
@@ -127,7 +127,7 @@ i=nw.index(a_);j=nw.index(b_)
 W=['/* ============================================================\n   Ñampulkafe on Nodnarb · the open world (src/namworld.js)\n   The whole file, as it is, except its own renderer (the part from "building it" to "the light of each time": the\n   ground painted in squares, the trees and houses of each zone and time), which is the engine\'s work here: port.js\n   says the same things to Nodnarb as zones. The places where this file wraps one of the game\'s functions wrap the\n   stand-ins that compat.js gives them.\n   ============================================================ */\n'+HEAD]
 W.append('/* ---- mapstate.js: the palettes of the south, the pampa and the salt flat ---- */\nObject.assign(PALS,{'+',\n  '.join(re.search(k+r":\{[^}]*\}",ms).group(0) for k in ['williche','puelmapu','salar','nagche','stgo','metro','deptoin'])+'});')
 W.append('/* ---- urban.js: the houses and lamps of the cities ---- */\n'+re.search(r"^const UPAL=.*?\};",ub,re.M|re.S).group(0)+'\nconst UCACHE={};\n'+fn(ub,'shade')+'\n'+(fn(ub,'facadeShade')+'\n' if re.search(r'^function facadeShade',ub,re.M) else '')+fn(ub,'buildingCanvas')+'\n'+fn(ub,'lampCanvas'))
-W.append('/* ---- urban.js: what stands in a street (bench, parked cars, bus shelter) ---- */\n'+'\n'.join(fn(ub,f) for f in ['benchCanvas','vehicleCanvas','shelterCanvas']))
+W.append('/* ---- urban.js: what stands in a street (bench, parked cars, bus shelter) ---- */\n'+'\n'.join(fn(ub,f) for f in ['benchCanvas','railCanvas','vehicleCanvas','shelterCanvas']))
 mv=rd('nammove.js')
 W.append('/* ---- nammove.js: the painted town (the houses and shops are pictures, found in art/town by compat.js) ---- */\n'+at(mv,'{const _b=buildingCanvas;','block'))
 W.append('/* ---- state.js: kofke ---- */\nconst KY_KOFKE='+re.search(r"kofke:(\{[^}]*\})",rd('state.js')).group(1)+';')
@@ -136,6 +136,9 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
+
+# ---------------- the seventh half: the tower of Temuko, in the days to come ----------------
+open(os.path.join(OUT,'tem.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the tower of Temuko, the second half of Nütramkalayay (src/namtem.js, the whole file as it is) */\n'+HEAD+rd('namtem.js'))
 
 # ---------------- the sixth half: the house in Puel mapu, now ----------------
 open(os.path.join(OUT,'pue.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the house in Puel mapu, the second half of Ülkantulayay (src/nampue.js, the whole file as it is) */\n'+HEAD+rd('nampue.js'))

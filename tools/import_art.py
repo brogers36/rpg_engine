@@ -18,12 +18,13 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --d24foes a,b  art/foes/<id>/battle_<n>@2x, attack_0@2x   Ñampulkafe's painted foes of Dec 24 (namd24data.js)
   --things=file.js=a,b   art/things/<name>.png      things that stand on a map (Q.o in one of the game's data files)
   --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js)
+  --qpeople=file.js=a,b  --qbg=file.js=a,b   a chapter's own people and paintings (its data file's tables p and b)
   --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
   --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
   --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
 --list prints every id each source holds, and writes nothing."""
-import sys,os,re,json,base64
+import sys,os,re,json,base64,glob
 def load(src,fname,var):
     p=os.path.join(src,fname)
     if not os.path.exists(p):return {}
@@ -117,12 +118,17 @@ def main():
         a_,b_=pair.split('=');u=load(src,'namfoe.js','NMFOE').get('mp',{}).get(a_)
         if not u:miss.append('nmmap:'+a_);continue
         put(os.path.join(pack,'art','people',b_,'down_0@2x.png'),u);n+=1
-    NF=load(src,'namfoe.js','NMFOE')
+    NF=load(src,'namfoe.js','NMFOE');_t=open(os.path.join(src,'namfoe.js'),encoding='utf-8').read() if os.path.exists(os.path.join(src,'namfoe.js')) else '';_m=re.search(r'NMFOE2\s*=\s*',_t);NF2=json.JSONDecoder().raw_decode(_t[_m.end():])[0] if _m else {}
     for fid in opt('--nmfoes'):
         fr=NF.get('idl',{}).get(fid) or ([NF['en'][fid]] if fid in NF.get('en',{}) else None)
         if not fr:miss.append('nmfoes:'+fid);continue
-        for i,u in enumerate(fr):   # the game's fourth frame is the lunge, not an idle frame (src/render.js)
-            put(os.path.join(pack,'art','foes',fid,('attack_0.png' if i==3 and len(fr)==4 else 'battle_%d.png'%i)),u);n+=1
+        fr2=NF2.get('idl',{}).get(fid) or ([NF2['en'][fid]] if fid in NF2.get('en',{}) else None)   # the same frames at twice the size (NMFOE2), when the game has them
+        hd='@2x' if fr2 and len(fr2)==len(fr) else ''
+        if hd:
+            for f in glob.glob(os.path.join(pack,'art','foes',fid,'*')):
+                if '@2x' not in f and re.match(r'(battle_\d|attack_0)\.',os.path.basename(f)):os.remove(f)
+        for i,u in enumerate(fr2 if hd else fr):   # the game's fourth frame is the lunge, not an idle frame (src/render.js)
+            put(os.path.join(pack,'art','foes',fid,('attack_0%s.png'%hd if i==3 and len(fr)==4 else 'battle_%d%s.png'%(i,hd))),u);n+=1
     for pid in opt('--nmdog'):
         D=load(src,'namart.js','NMDOG')
         if not D:miss.append('nmdog');continue
@@ -137,6 +143,21 @@ def main():
             for i,u in enumerate(AN[a].get(key,[])):
                 if u:put(os.path.join(pack,'art','people',b,'%s_%d@2x.png'%(name,i)),u);n+=1
         for i,u in enumerate(AN[a].get('I',[])[:1]):put(os.path.join(pack,'art','people',b,'standleft_%d@2x.png'%i),u);n+=1
+    # a chapter's own data file (made by tools/nam_<chapter>.py: const Q={t,o,d,w,p,b,x}): its people and its paintings
+    #   --qpeople=file.js=a,b -> art/people/<id>/<dir>_<n>@2x     --qbg=file.js=a,b -> art/bg/nm_<name>
+    for a in sys.argv:
+        for key in ('--qpeople=','--qbg='):
+            if not a.startswith(key):continue
+            fname,names=a[len(key):].split('=',1);t=open(os.path.join(src,fname),encoding='utf-8').read();Q=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]
+            for name in names.split(','):
+                if key=='--qbg=':
+                    if name in Q.get('b',{}):put(os.path.join(pack,'art','bg','nm_'+name+'.webp'),Q['b'][name]);n+=1
+                    else:miss.append('qbg:'+name)
+                else:
+                    P_=Q.get('p',{}).get(name)
+                    if not P_:miss.append('qpeople:'+name);continue
+                    for dr in ('down','up','left'):
+                        for i,u in enumerate(P_.get(dr) or []):put(os.path.join(pack,'art','people',name,'%s_%d@2x.png'%(dr,i)),u);n+=1
     # Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js, its table b): --nm24 hielo,mesa -> art/bg/nm_<name>
     if opt('--nm24'):
         t=open(os.path.join(src,'namthingsdata.js'),encoding='utf-8').read();Qb=json.JSONDecoder().raw_decode(t[t.index('const Q=')+8:])[0]['b']
