@@ -5,7 +5,7 @@
    ============================================================ */
 /* drawn people: the people of the stories have their own painted frames (art/people/<look>, from the game's NMPEO);
    the stray dog borrows the engine's dog, and the lantern bearer is the game's small picture */
-const KY_PIC={dog:'trewa',kilam:'kilam'};
+const KY_PIC={dog:'trewa',kilam:'kilam',puauk:'h_auk'};   // Aukan wears one of the game's walking sheets (TKSUB, src/nampue.js)
 /* a map in the games' format -> a Nodnarb map. The letters that differ:
      outdoors   tall grass (" there, , here) and a loose rock (# there, o here)
      indoors    the wall of a ruka (% there, W here); the wall of a cave (% there, # here: rock) and its rough floor (‚)
@@ -15,7 +15,7 @@ const KY_PIC={dog:'trewa',kilam:'kilam'};
 const KY_WORLD={',':'.','.':':','"':',','#':'o','W':'y'};
 /* a city street (the games' urban maps): sidewalk, asphalt, fenced lawn, bench, parked cars, bus shelter */
 /* where the fights happen under the ground, by chapter: the game's painted backdrops (src/namthings.js, its key()) */
-const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero'};
+const KY_NM24={nm1:'nm_hielo',nm2:'nm_terminal',nm4:'nm_escuela',nm5:'nm_ropero',nm6:'nm_cueva'};
 const KY_URBAN={',':'ς','=':'ä','Y':'ÿ','z':'ž','c':'ć','o':'ó'};
 function kyConvert(id,d){
   const cave=!!d.dungeon,inside=!!(d.interior||cave),snow=!inside&&d.wxk==='pukem';
@@ -39,7 +39,9 @@ function kyConvert(id,d){
   if(d.stairs)rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='S')m.stairs[x+','+y]=d.stairs});
   return m}
 /* a thing on a map (the games' obj:'nm:<name>'), drawn as the game draws it: its picture standing on the tile, with a shadow */
-function kyThing(k){return (c,px,py)=>{const f=NB.art.file(['art','things',k].join('/'));if(!f||!okIm(f))return;const w=f.im.naturalWidth*f.k,h=f.im.naturalHeight*f.k;
+function kyThing(k){return (c,px,py)=>{const f=NB.art.file(['art','things',k].join('/'));
+  if(!f){const o=KCAI.o[k];if(o&&o.im){ell(c,px+8,py+15,o.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(o.im,Math.round(px+8-o.w/2),Math.round(py+17-o.h),o.w,o.h)}return}   // a thing a chapter draws by code
+  if(!okIm(f))return;const w=f.im.naturalWidth*f.k,h=f.im.naturalHeight*f.k;
   ell(c,px+8,py+15,w*.42,3,'rgba(0,0,0,.3)');c.drawImage(f.im,Math.round(px+8-w/2),Math.round(py+17-h),w,h);
   if(k==='tk_cartel'){c.save();c.fillStyle='#b03828';c.font='bold 9px monospace';c.textAlign='center';c.fillText('SE',px+8,py+17-h+h*.30);c.fillText('VENDE',px+8,py+17-h+h*.49);c.restore()}}}   // the two words on the board of the quiet house, written as src/namthings.js writes them
 /* the open world: what is different in each kind of land, in each time (the game's NWPAL and nwTree, said as zones).
@@ -69,11 +71,11 @@ NB.on('mapLoaded',()=>{if(!M.kc)return;
    with the game's drawing, is walked on if the games walk on it, and does what the game does when spoken to */
 /* the things this pack has pictures of are also what the games' drawn-cave table (KCAI.o) would hold: the copied code that
    looks there (pages, ink, the slate door) finds them */
-for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+for(const k of ['page','pageink','chidoor','chi0','chi1','chi2','desk','term0','term1','term2','term3','stop','nodoor','oven','chair','shelf','arm0','arm1','arm2','tk_tela','tk_radio','tk_marco0','tk_marco1','tk_ropero','tk_silla','tk_mesa','sp_boat','bar0','bar1','bar2'])Object.defineProperty(KCAI.o,k,{enumerable:true,get(){const f=NB.art.file(['art','things',k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
 /* a rock of a floor whose skin has drawn things for rocks (KCA_ROCK, as in src/kuycavepaint.js): one of them, standing there */
 function kyRock(c,X,Y,x,y){const L=M.kc&&KCA_ROCK[M.kc.skin];if(!L)return false;const q=KCAI.o[L[(x*7+y*13)%L.length]];if(!q)return false;
   ell(c,X+8,Y+15,q.w*.42,3,'rgba(0,0,0,.3)');c.drawImage(q.im,Math.round(X+8-q.w/2),Math.round(Y+17-q.h),q.w,q.h);return true}
-for(const ch in TILEX)NB.tile(ch,{walk:WALK.has(ch),keepOff:'αβθϑτψδλ'.includes(ch)?1:0,
+for(const ch in TILEX)if(ch!=='i')NB.tile(ch,{walk:WALK.has(ch),keepOff:'αβθϑτψδλ'.includes(ch)?1:0,
   live:(c,X,Y,x,y)=>{const t=TILEX[ch];if(ch==='✱'&&kyRock(c,X,Y,x,y))return;if(t.draw)t.draw(c,X,Y,x,y)},act:TILEX[ch].act?(x,y)=>TILEX[ch].act(x,y):undefined});
 /* the stones lit in order (the games' N) and the carved door they open (E): src/scripts.js, src/maplogic.js, src/mapstate.js */
 NB.tile('N',{walk:false,live(c,X,Y,x,y){const k=x+','+y,t=M.pz&&M.pz.tiles[k];if(!t)return;ell(c,X+8,Y+15,6,2,'rgba(0,0,0,.28)');c.drawImage(dynCanvas('N',PZ.lit.has(k)?1:0),X,Y);
@@ -120,3 +122,13 @@ NB.on('mapDraw',c=>{if(!NMPO)return;const f=NB.art.file(['art','bg','nm_'+NMPO.k
   if(!active&&!NMPO.q&&n-NMPO.t>900)NMPO.q=n;const o=NMPO.q?1-(n-NMPO.q)/600:1;if(o<=0){NMPO=null;return}
   const t=Math.min(1,(n-NMPO.t)/900),k=Math.max(LW/im.naturalWidth,LH/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k,q=Math.max(0,Math.min(1,(n-NMPO.t-3800)/3200)),u=q*q*(3-2*q);
   c.save();c.setTransform(c.getTransform().a,0,0,c.getTransform().d,0,0);c.globalAlpha=Math.max(0,Math.min(t,o));c.fillStyle='#0c0a14';c.fillRect(0,0,LW,LH);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(im,(LW-w)/2,-u*h*.28,w,h);c.restore()});
+/* a fence (the games' f, src/mapstate.js): a post, and rails toward the fence beside it */
+NB.tile('f',{walk:false,paint(c,X,Y,x,y){const q=(dx,dy)=>{const r=grid[y+dy];return !!r&&r[x+dx]==='f'},L=q(-1,0),Rr=q(1,0),U=q(0,-1),D=q(0,1);
+  R(c,X+6,Y+3,4,12,'#181018');R(c,X+7,Y+4,2,10,'#8a5a30');R(c,X+7,Y+4,1,10,'#b07a40');
+  if(L||Rr){const x0=L?X:X+7,x1=Rr?X+16:X+9;R(c,x0,Y+5,x1-x0,3,'#181018');R(c,x0,Y+6,x1-x0,1,'#a86c38');R(c,x0,Y+10,x1-x0,3,'#181018');R(c,x0,Y+11,x1-x0,1,'#a86c38')}
+  if(U)R(c,X+7,Y,2,4,'#8a5a30');if(D)R(c,X+7,Y+14,2,2,'#8a5a30')}});
+/* a map whose song the game works out as it goes (a getter on MAPS[id].song): asked again each time the map is loaded */
+NB.on('mapLoaded',id=>{const d=MAPS[id],g=d&&Object.getOwnPropertyDescriptor(d,'song');if(g&&g.get){const s=d.song;M.song=s;playSong(s)}});
+/* the floor one slides on: ice in the snow (the engine's tile); in the cave of the wind the same floor, polished, with the wind
+   the chapter draws over it (src/nampue.js) */
+{const _p=NB.tiles.i.paint;NB.tile('i',{paint(c,px,py,x,y){if(M&&M.kc&&M.kc.skin==='bar')return;return _p.apply(this,arguments)},live(c,X,Y,x,y){TILEX['i'].draw(c,X,Y,x,y)}})}

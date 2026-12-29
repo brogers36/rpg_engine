@@ -247,3 +247,5 @@ KCA_ROCK.pire=['pire0','pires','pire1','pire3'];KCA_ROCK.term=['term1','term0','
   for(const q of [X-3,X+14]){R(c,q,Y-10,5,26,'#123c40');R(c,q+1,Y-10,2,25,'#2e9a92');R(c,q+1,Y-10,1,25,'#6ad0c4');R(c,q,Y+14,5,2,'#0c1c20')}
   R(c,X-4,Y-19,24,10,'#0c1420');R(c,X-3,Y-18,22,8,'#1c2840');R(c,X-4,Y-20,24,1,'#6ad0c4');for(let i=0;i<4;i++)R(c,X-1+i*5,Y-15,3,2,on||i%2?'#ffb040':'#5a3a18');R(c,X+2,Y-8,12,22,'rgba(10,16,30,.45)');R(c,X+2,Y+2,12,1,'#e04a40');
   if(a&&Math.abs(x-P.x)+Math.abs(y-P.y)<8)OV.push(()=>{txt(a.m,X+8,Y-31,'#ffe8a0',11,'center');txt(S.gloss==='en'?a.en:a.es,X+8,Y-22,'#e8e8f0',9,'center')})}};gate('θ');gate('ϑ')}
+/* ---- not from the game: the floor one slides on is the engine's tile here; this gives the chapters that dress it (src/nampue.js) something to wrap ---- */
+TILEX['i']={draw(){}};

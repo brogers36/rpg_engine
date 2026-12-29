@@ -75,7 +75,7 @@ M.append('/* ---- namch1.js ---- */\n'+re.search(r"^const NM1OUT=.*$",ch1,re.M).
 for k in ids:
     t=at(ch1,"kyMap('%s',"%k,'call');t=t.replace('MAPS.l_ruka1','KY_RUKA');M.append(t)
 cd=rd('namcavedata.js');m=re.search(r'NMC_SPEC\s*=\s*',cd);SP=json.JSONDecoder().raw_decode(cd[m.end():])[0]
-M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal and of the wardrobe (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
+M.append('/* ---- namcavedata.js: the plans of the floors of Pire lolo, of the cellars under the school, of the terminal, of the wardrobe and of the cave of the wind (the game makes them with tools/nam_floors.py) ---- */\nconst NMC_SPEC='+json.dumps({k:SP[k] for k in ['n1_lolo1','n1_lolo2','ki_d1','ki_d2','nc_t1','nc_t2','tk_d1','tk_d2','pu_d1','pu_d2']},ensure_ascii=False).replace('"], "','"],\n "').replace('", "','",\n  "')+';')
 M.append('/* ---- namch1.js: the floors are built, and the den takes its shape ---- */\n'+'\n'.join(re.search(p_,ch1,re.M).group(0) for p_ in [r"^for\(const id of \['n1_lolo1','n1_lolo2'\]\)kcBuild.*$",r"^MAPS\.n1_den\.kc=.*$",r"^MAPS\.n1_den\.rows=.*$"]))
 open(os.path.join(OUT,'maps.js'),'w',encoding='utf-8').write('\n'.join(M)+'\n')
 
@@ -97,6 +97,7 @@ C.append('/* ---- scripts.js: a konew door ---- */\n'+fn(rd('scripts.js'),'konew
 C.append('/* ---- kuystage.js: mürke, and the chest that holds it ---- */\nconst KY_MURKE='+re.search(r"^ITEMS\.murke=(\{.*?\});",ks,re.M).group(1)+';\nfunction kyMurkeChest(){S.items.murke=(S.items.murke||0)+2;S.gold+=25;persist();sfx(\'pick\');return '+at(ks,"say([L('','Mürke','Dos bolsitas",'call')+'}')
 mv=rd('nammove.js')
 C.append('/* ---- nammove.js: the terminal\'s floor: its things for rocks, its stops and its boarding gates ---- */\n'+re.search(r"^KCA_ROCK\.pire=.*$",mv,re.M).group(0)+'\n'+at(mv,"{const _t=TILEX['τ'].draw",'block'))
+C.append("/* ---- not from the game: the floor one slides on is the engine's tile here; this gives the chapters that dress it (src/nampue.js) something to wrap ---- */\nTILEX['i']={draw(){}};")
 open(os.path.join(OUT,'caves.js'),'w',encoding='utf-8').write('\n'.join(C)+'\n')
 
 # ---------------- foedata.js ----------------
@@ -135,6 +136,9 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
+
+# ---------------- the sixth half: the house in Puel mapu, now ----------------
+open(os.path.join(OUT,'pue.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the house in Puel mapu, the second half of Ülkantulayay (src/nampue.js, the whole file as it is) */\n'+HEAD+rd('nampue.js'))
 
 # ---------------- the fifth half: the quiet house, now ----------------
 open(os.path.join(OUT,'tuk.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the quiet house, the first half of Tukulpalayay (src/namtuk.js, the whole file as it is) */\n'+HEAD+rd('namtuk.js'))
