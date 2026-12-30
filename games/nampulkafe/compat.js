@@ -20,6 +20,21 @@ const nmRg=()=>false,nmRv=()=>false;   // the games' painted rings (src/namthing
 const GR=s=>s,CHK=()=>null,chOut=()=>{};let fzShout=cb=>cb();
 /* the lectern and the seats on the road of the years are things of the games' NMCOSAS: pictures of this pack, art/things/cz_<name> */
 const NMCOSAS=1,CZI={};for(const k of ['atril','fuego','banqueta','piso'])Object.defineProperty(CZI,k,{enumerable:true,get(){const f=NB.art.file(['art','things','cz_'+k].join('/'));return f&&okIm(f)?{im:f.im,w:f.im.naturalWidth*f.k,h:f.im.naturalHeight*f.k}:undefined}});
+/* for the last battle through time (src/namepic.js). Its art tables are the games' (GEMI and GEMI2 of the first two games, NMEPART,
+   NMHIT, NMCHB and NMTUM of this one); here each is a window onto pictures of this pack, art/epic/<kind>/<name>, asked for when first
+   looked at. What the falls do not draw with is left empty */
+const KYEPF=(g,k)=>{const f=NB.art.file(['art','epic',g,k].join('/'));return f?f.im:undefined},KYEPT=(g,L)=>new Proxy({},{get(o,k){return typeof k==='string'&&(!L||L.includes(k))?KYEPF(g,k):undefined}});
+const KYTUM={},KYNZ={},GEMI={en:new Proxy({},{get(o,k){return typeof k!=='string'?undefined:/^tt_tunnel_/.test(k)?KYEPF('tunnel',k.slice(10)):KYEPF('en',k)}}),
+  idl:new Proxy({},{get(o,k){if(typeof k!=='string')return undefined;let m=/^tumble_(millaray|ayelen|llanka|kallfurungi|lienkura|liwen|kuku)$/.exec(k);if(m)return KYTUM[k]||(KYTUM[k]=Array.from({length:12},(_,i)=>KYEPF('tumble',m[1]+'_'+i)));
+    if(/^nz\d$/.test(k)){const s=NB.art.set('foes',k);return s&&s.battle?(KYNZ[k]||(KYNZ[k]=s.battle.map(f=>f.im))):undefined}return undefined}}),ng:{},ch:{},mp:{},mm:{}},GEMI2={en:{},idl:{}};
+const NMEPART=KYEPT('throw',['ice','slab','page','page2','iron','mask','arm','hand','fist','ink','wave','void']),NMCHB=KYEPT('place',['ulk','nut','kim','win','win_ataque','tuk','kom']),NMFINB={},NMLOF=[],KYHBI={},NMPEO={},DSEQ={};
+const NMHIT=new Proxy({},{get(o,k){if(typeof k!=='string')return undefined;if(k==='page2')k='page';if(!['ice','slab','page','iron','mask'].includes(k))return undefined;return o[k]||(o[k]=[0,1,2,3].map(i=>KYEPF('hit',k+'_'+i)))}});
+/* Kallfütrewa tumbling: each frame as it is and turned round, made when its picture has come (as src/namdef.js does) */
+const NMTUM=Array.from({length:12},(_,i)=>{const o={a:null,b:null,get n(){this.mk_();return this.a},get f(){this.mk_();return this.b},mk_(){if(this.a)return;const im=KYEPF('dog',''+i);if(!im||!im.complete||!im.naturalWidth)return;const A=mk(im.naturalWidth,im.naturalHeight),B=mk(im.naturalWidth,im.naturalHeight);A[1].drawImage(im,0,0);B[1].translate(im.naturalWidth,0);B[1].scale(-1,1);B[1].drawImage(im,0,0);this.a=A[0];this.b=B[0]}};return o});
+/* the hero's look by the games' name for it; a person's small picture; a foe's; and things of the parts not ported (the chase's
+   places: chN, chEnter, which goes straight on to the page; the recorded cues; the party panel; the opening ring) */
+let KYFF0=null;const heroLook=()=>S.hero,chN=k=>null,chEnter=k=>KYFF0(),nmCue=()=>{},kyHidePanel=()=>{},nmRgOpen=()=>false,
+  ctCharSprite=(look,dir)=>{const s=NB.art.set('people',look),f=s&&(s[dir||'down']||s.down);return f&&f[0]&&f[0].im&&f[0].im.complete?f[0].im:mk(16,24)[0]},enemyCanvas=()=>mk(8,8)[0];
 let KYBB=0;let drawMainMarks=function(c,cx,cy){},kyEraTint=function(c){},wxKey=function(){return null},wxSpawn=function(){},buildBG=function(){if(!KYBB)return null;const cv=document.createElement('canvas');cv.width=LW;cv.height=LH;return cv},   /* the games' fight backdrop: nothing, except when port.js asks a chapter that paints its own (Viña under the sea) */
   
     openAtlas=function(back){if(back)back()},guideHint=function(){return null},kyEnemyAct=function(){return false};

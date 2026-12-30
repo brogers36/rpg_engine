@@ -140,6 +140,12 @@ open(os.path.join(OUT,'world.js'),'w',encoding='utf-8').write('\n'.join(W)+'\n')
 # ---------------- chapter 2: Kachilla lelfün ----------------
 open(os.path.join(OUT,'kachilla.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · Kachilla lelfün, the first half of Nütramkalayay (src/namkach.js, the whole file as it is) */\n'+HEAD+rd('namkach.js'))
 
+# ---------------- the last battle through time: the falls between the pages ----------------
+_eb=rd('namepicb.js');_i=_eb.index('{const _ff=fnFight;fnFight=function(){');_j=_eb.index('\n{const _fl=fnLast',_i)
+open(os.path.join(OUT,'epic.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the last battle through time, its first layer: the fall before every page.\n   src/kuyvortex.js (the stream of time and the tumbling, from Kuyfi Mapu), src/namepic.js and src/namepmus.js, each whole as it is; and from\n   src/namepicb.js only the piece that puts the fall before each page. The rest of namepicb.js (the summons, the calls, Kom) is not ported */\n'+HEAD
+  +'/* ---- kuyvortex.js ---- */\n'+rd('kuyvortex.js')+'\n/* ---- namepic.js ---- */\n'+rd('namepic.js')+'\n/* ---- namepmus.js ---- */\n'+rd('namepmus.js')
+  +'\n/* the pack\'s line: the pages as src/namfin.js starts them, for the place the chase would have gone through (compat.js chEnter) */\nKYFF0=fnFight;\n/* ---- namepicb.js: the pages, now with the fall before each ---- */\n'+_eb[_i:_j]+'\n')
+
 # ---------------- the end: the kimün chillka, the five readings, the way home ----------------
 open(os.path.join(OUT,'fin.js'),'w',encoding='utf-8').write('/* Ñampulkafe on Nodnarb · the end (src/namfin.js, the whole file as it is) */\n'+HEAD+rd('namfin.js'))
 

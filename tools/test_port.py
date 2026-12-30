@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Nodnarb: play the Ñampulkafe port (games/nampulkafe, master copy) through its prologue and chapter 1 above ground in a
 headless browser, checking each step.   python3 tools/test_port.py [folder for screenshots]"""
+import time
 import sys,os,subprocess,threading,http.server,socketserver,functools
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));SHOTS=sys.argv[1] if len(sys.argv)>1 else '/tmp/nb_port';os.makedirs(SHOTS,exist_ok=True)
@@ -1061,6 +1062,9 @@ with sync_playwright() as pw:
     talk('fn_ulk0');t=clear();ok('Pewenray: my daughter sings','Mi hija canta' in t,t[:50])
     talk('fn_fire');t=clear();ok('someone has lit a fire in the middle of nowhere','Alguien prendió fuego' in t,t[:50])
     ok('the lectern is the game\'s own picture: the stand with the open book on it',ev('(()=>{const q=KCAI.o.fn_desk;return !!(q&&q.im&&q.w>10)})()'))
+    PILOT='''(()=>{if(window.KYPILOT)clearInterval(window.KYPILOT);window.KYPILOT=setInterval(()=>{if(!window.FZ_T||!document.getElementById('fzov'))return;let s;try{s=FZ_T.s}catch(e){return}
+      for(const k in held)held[k]=0;if(s.phase!=='go'||s.down)return;const c=s.pcs.filter(p=>p.m===s.need&&p.l>0).sort((a,b)=>Math.abs(a.z)-Math.abs(b.z))[0];if(!c)return;
+      if(c.x>s.px+3)held.right=1;else if(c.x<s.px-3)held.left=1;if(c.y>s.py+3)held.down=1;else if(c.y<s.py-3)held.up=1},16);return 1})()'''   # plays a fall: steers the hero to the piece that is needed
     FNB='''(()=>{const lab=(m,v)=>(m==='tañi'||m==='ka'||/ /.test(m))?m:(m===v?m+'-':'-'+m),bt=t=>[...document.querySelectorAll('#fnb .bank button')].find(b=>!b.disabled&&b.textContent===t);
       window.fnbPut=(m,v)=>{const b=bt(lab(m,v));if(!b)return false;b.click();return true};window.fnbK=t=>{const b=[...document.querySelectorAll('#fnb .bank button.k')].find(b=>b.textContent.indexOf(t)===0);if(!b)return false;b.click();return true};
       window.fnbMsg=()=>(document.querySelector('#fnb .msg')||{}).textContent||'';window.fnbOn=()=>{const o=document.getElementById('fnb');return !!o&&o.style.display==='flex'};return 1})()'''
@@ -1090,6 +1094,16 @@ with sync_playwright() as pw:
     ok('he stands in the middle of the road, and the lectern is gone',ev('!!ents.find(e=>e.id==="fn_ngo")') and not ev('!!ents.find(e=>e.id==="fn_desk")'))
     def page(st,wrong=False):
         O=ev('(st=>{const O=fnO(fnOrd()[st]);return {k:O.k,o:O.o,a:O.a,l:nmHalfLine(O,1),x:nmHalfLine(NM_OATHS.find(q=>q!==O),1)}})',st)
+        # the last battle through time, its first layer: before every page he tears the road open and you fall to the next ring
+        until(lambda:kind()=='say',80);t0=clear();pg.wait_for_timeout(400)
+        ok('before page %d he tears the road open, and the fall begins on a stage of its own, with its own music'%(st+1),ev('active&&active.kind')=='fz' and ev('mode')=='kfpass' and ev('!!document.getElementById("fzov")') and ev('AU.song===SONGS["nmEpS%d"]'%st) and (st>0 or 'salta detrás de ti' in t0),[ev('active&&active.kind'),ev('mode'),t0[:60]])
+        ev(PILOT);seen=set();hz=0;t1=time.time()
+        while time.time()-t1<110 and ev('!!document.getElementById("fzov")'):
+            pg.wait_for_timeout(500);q=ev('(()=>{try{const s=FZ_T.s;return [s.k,s.ri,s.hz.length+s.bars.length+(s.wave?1:0)+(s.spin?1:0)+(s.grab?1:0)]}catch(e){return null}})()')
+            if q:seen.add((q[0],q[1]));hz=max(hz,q[2])
+            if st==0 and len(seen)==2 and not os.path.exists('/tmp/nb_port/108b_fall.png'):shot('108b_fall')
+        ok('the storm of %s: things come at you, and the hero, the dog and the stream are the games\' own pictures'%O['o'],hz>0 and ev('GEMI.idl["tumble_"+S.hero].every(i=>i&&i.complete&&i.naturalWidth>0)') and ev('!!(NMTUM[4].n&&NMTUM[4].f)') and ev('!!(GEMI.en.tt_tunnel_cold&&GEMI.en.tt_tunnel_cold.naturalWidth)'),hz)
+        ok('three sentences are built from the pieces that come down the stream (the answer, they keep on, we will), and the fall is over',{q_[1] for q_ in seen}>={0,1,2} and {q_[0] for q_ in seen}=={O['k']} and ev('S.flags.fn_fell')==st+1 and not ev('!!document.getElementById("fzov")'),[sorted(seen),ev('S.flags.fn_fell')])
         until(lambda:kind()=='say' and ('Página %d de 5'%(st+1)) in text(),60);t=clear();until(lambda:ev('mode')=='battle',40);ev('NB.tick(100)')
         ok('page %d of 5: the form of %s, on the grey road under the five rings'%(st+1,O['o']),ev('mode')=='battle' and ev('B.foes[0].id')=='nz'+str(['ulk','nut','kim','win','tuk'].index(O['k'])) and ev('(()=>{KYBB=1;const cv=buildBG();KYBB=0;const h=cv&&cv._hd2&&cv._hd2();return !!h&&h.width===LW*2})()'),[ev('mode'),t[:50]])
         if st==0:shot('109_fn_page1')

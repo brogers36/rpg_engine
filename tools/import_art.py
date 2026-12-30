@@ -20,12 +20,14 @@ kuybgs.js KYBG, kuyart2x.js KYART2) and writes:
   --nmpeople a,b art/people/<id>/<dir>_<n>@2x  Ñampulkafe's painted people (nampeople.js, namppldata.js, namlastdata.js)
   --qpeople=file.js=a,b  --qbg=file.js=a,b   a chapter's own people and paintings (its data file's tables p and b)
   --qtile=file.js=cub:0   art/tiles/<skin>_<n>    a painted floor or wall of a place (a data file's table t)
+  --epic a,b     art/epic/<kind>/<name>      what the last battle's falls draw with; a,b: the old wekufü that cross
   --cosas a,b    art/things/cz_<name>        things from namcosasdata.js (the old classroom and the country)
   --nm24 a,b     art/bg/nm_<name>            Ñampulkafe's painted backdrops and ending pictures (namthingsdata.js)
   --town all     art/town/<name>@2x          Ñampulkafe's painted houses and shops (namdgart.js NMTOWN)
   --nmmap foe=person     art/people/<person>/down_0@2x.png   a foe's small map picture, as a person
   --anim a=b     art/people/<b>/...@2x.png     an animal from kuyanimdata.js KYAN (L, D, U walking; I standing): --anim dog=trewa
 --list prints every id each source holds, and writes nothing."""
+import re
 import sys,os,re,json,base64,glob
 def load(src,fname,var):
     p=os.path.join(src,fname)
@@ -160,6 +162,28 @@ def main():
                     if not P_:miss.append('qpeople:'+name);continue
                     for dr in ('down','up','left'):
                         for i,u in enumerate(P_.get(dr) or []):put(os.path.join(pack,'art','people',name,'%s_%d@2x.png'%(dr,i)),u);n+=1
+    # the last battle through time (src/namepic.js): what the falls draw with -> art/epic/<kind>/<name>
+    #   tumble/<who>_<n>  the heroes, Liwen and the kuku tumbling (kuyart.js KYART.idl tumble_<who>, 12 frames)
+    #   en/<foe>          old wekufü that cross the stream (kuyart2x.js KYART2.en, else gemini.js GEMD.en)
+    #   tunnel/<cold|warm>  the walls of the stream (KYART.en tt_tunnel_*)      dog/<n>  Kallfütrewa tumbling (namdef.js NMTUMB)
+    #   throw/<name>, hit/<name>_<n>, place/<oath>   what he throws, its bursts, and where each fall ends (namchart.js Q.t, Q.g, Q.b)
+    if opt('--epic') is not None:
+        J=json.JSONDecoder();rdv=lambda f,v:(lambda t:J.raw_decode(t[t.index(v+'=')+len(v)+1:])[0])(open(os.path.join(src,f),encoding='utf-8').read())
+        KA=rdv('kuyart.js','KYART');K2=rdv('kuyart2x.js','KYART2');t=open(os.path.join(src,'gemini.js'),encoding='utf-8').read();GD=J.raw_decode(t[re.search(r'GEMD\s*=\s*',t).end():])[0]
+        E=lambda *p:os.path.join(pack,'art','epic',*p)
+        for who in ('millaray','ayelen','llanka','kallfurungi','lienkura','liwen','kuku'):
+            for i,u in enumerate(KA['idl'].get('tumble_'+who) or []):put(E('tumble','%s_%d.png'%(who,i)),u);n+=1
+        for k in opt('--epic') or []:
+            u=K2['en'].get(k) or KA['en'].get(k) or GD.get('en',{}).get(k)
+            if u:put(E('en',k+'.png'),u);n+=1
+            else:miss.append('epic en:'+k)
+        for k in ('cold','warm'):put(E('tunnel',k+'.png'),KA['en']['tt_tunnel_'+k]);n+=1
+        for i,u in enumerate(rdv('namdef.js','NMTUMB')):put(E('dog','%d.png'%i),u);n+=1
+        t=open(os.path.join(src,'namchart.js'),encoding='utf-8').read();Q=J.raw_decode(t[t.index('const Q=')+8:])[0]
+        for k,u in Q['t'].items():put(E('throw',k+'.png'),u);n+=1
+        for k,L in Q['g'].items():
+            for i,u in enumerate(L):put(E('hit','%s_%d.png'%(k,i)),u);n+=1
+        for k,u in Q['b'].items():put(E('place',k+'.png'),u);n+=1
     # things of the old classroom and the country (namcosasdata.js NMCOSAS: [picture, w, h]): --cosas atril,fuego -> art/things/cz_<name>
     if opt('--cosas'):
         t=open(os.path.join(src,'namcosasdata.js'),encoding='utf-8').read();CZ=json.JSONDecoder().raw_decode(t[t.index('NMCOSAS=')+8:])[0]
